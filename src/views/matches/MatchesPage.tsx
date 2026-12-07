@@ -368,6 +368,7 @@ export default function MatchesPage() {
         submitting={submitting}
         error={formError}
         fieldErrors={formFieldErrors}
+        onSelectionChange={ensureFormDependencies}
         onClose={() => {
           if (!submitting) setShowForm(false);
         }}
