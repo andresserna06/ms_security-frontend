@@ -20,6 +20,9 @@ import { FinalPhaseService } from "./finalPhaseService";
 import { MatchService } from "./matchService";
 import { VenueService } from "./venueService";
 import { SeatingZoneService } from "./seatingZoneService";
+import { PaymentMethodService } from "./paymentMethodService";
+import { FanPaymentMethodService } from "./fanPaymentMethodService";
+import { FanService } from "./fanService";
 import { GoogleOAuthProviderService } from "./googleOAuthProviderService";
 import { AzureOAuthProviderService } from "./azureOAuthProviderService";
 import { GithubOAuthProviderService } from "./githubOAuthProviderService";
@@ -60,6 +63,9 @@ export const serviceContainer = {
   matchService: new MatchService(),
   venueService: new VenueService(),
   seatingZoneService: new SeatingZoneService(),
+  paymentMethodService: new PaymentMethodService(),
+  fanPaymentMethodService: new FanPaymentMethodService(),
+  fanService: new FanService(),
 };
 
 export type ServiceContainer = typeof serviceContainer;
