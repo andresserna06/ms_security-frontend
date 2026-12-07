@@ -18,6 +18,7 @@ import {
   cilCalendar,
   cilSitemap,
   cilLocationPin,
+  cilMap,
 } from '@coreui/icons'
 import authService from './services/authService'
 import { canAccessRoute } from './utils/routeAccess'
@@ -155,6 +156,13 @@ const _nav = [
     to: '/venues',
     icon: <CIcon icon={cilLocationPin} customClassName="nav-icon" />,
     permission: { method: 'GET', url: '/venues' },
+  },
+  {
+    component: CNavItem,
+    name: 'Escenarios por Torneo',
+    to: '/tournament-venues',
+    icon: <CIcon icon={cilMap} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/tournament-venues' },
   },
 ]
 
