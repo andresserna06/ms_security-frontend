@@ -18,6 +18,8 @@ import { PhaseService } from "./phaseService";
 import { GroupService } from "./groupService";
 import { FinalPhaseService } from "./finalPhaseService";
 import { MatchService } from "./matchService";
+import { VenueService } from "./venueService";
+import { SeatingZoneService } from "./seatingZoneService";
 import { GoogleOAuthProviderService } from "./googleOAuthProviderService";
 import { AzureOAuthProviderService } from "./azureOAuthProviderService";
 import { GithubOAuthProviderService } from "./githubOAuthProviderService";
@@ -56,6 +58,8 @@ export const serviceContainer = {
   groupService: new GroupService(),
   finalPhaseService: new FinalPhaseService(),
   matchService: new MatchService(),
+  venueService: new VenueService(),
+  seatingZoneService: new SeatingZoneService(),
 };
 
 export type ServiceContainer = typeof serviceContainer;
