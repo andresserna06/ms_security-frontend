@@ -24,6 +24,7 @@ const PhasesPage = React.lazy(() => import('./views/phases/PhasesPage'))
 const MatchesPage = React.lazy(() => import('./views/matches/MatchesPage'))
 const PlayerProfilePage = React.lazy(() => import('./views/player-profile/PlayerProfilePage'))
 const MatchResultsPage = React.lazy(() => import('./views/match-results/MatchResultsPage'))
+const VenuesPage = React.lazy(() => import('./views/venues/VenuesPage'))
 
 export const routes = [
   { path: '/', exact: true, name: 'Inicio' },
@@ -135,6 +136,12 @@ export const routes = [
     name: 'Resultados y Anotaciones',
     element: MatchResultsPage,
     permission: { method: 'GET', url: '/matches/{id}/scoring-events' },
+  },
+  {
+    path: '/venues',
+    name: 'Escenarios Deportivos',
+    element: VenuesPage,
+    permission: { method: 'GET', url: '/venues' },
   },
 ]
 
