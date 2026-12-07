@@ -25,10 +25,6 @@ const MatchesPage = React.lazy(() => import('./views/matches/MatchesPage'))
 const PlayerProfilePage = React.lazy(() => import('./views/player-profile/PlayerProfilePage'))
 const MatchResultsPage = React.lazy(() => import('./views/match-results/MatchResultsPage'))
 const SeatingZonesPage = React.lazy(() => import('./views/seating-zones/SeatingZonesPage'))
-const PaymentMethodsPage = React.lazy(() => import('./views/payment-methods/PaymentMethodsPage'))
-const FanPaymentMethodsPage = React.lazy(
-  () => import('./views/fan-payment-methods/FanPaymentMethodsPage'),
-)
 
 export const routes = [
   { path: '/', exact: true, name: 'Inicio' },
@@ -128,18 +124,6 @@ export const routes = [
     name: 'Localidades',
     element: SeatingZonesPage,
     permission: { method: 'GET', url: '/seating-zones' },
-  },
-  {
-    path: '/payment-methods',
-    name: 'Metodos de pago',
-    element: PaymentMethodsPage,
-    permission: { method: 'GET', url: '/payment-methods' },
-  },
-  {
-    path: '/fan-payment-methods',
-    name: 'Medios de pago',
-    element: FanPaymentMethodsPage,
-    permission: { method: 'GET', url: '/fan-payment-methods' },
   },
   {
     path: '/player-profile',
