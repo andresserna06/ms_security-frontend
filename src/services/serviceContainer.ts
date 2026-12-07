@@ -20,6 +20,8 @@ import { FinalPhaseService } from "./finalPhaseService";
 import { MatchService } from "./matchService";
 import { VenueService } from "./venueService";
 import { TournamentVenueService } from "./tournamentVenueService";
+import { FanService } from "./fanService";
+import { FanTeamService } from "./fanTeamService";
 import { GoogleOAuthProviderService } from "./googleOAuthProviderService";
 import { AzureOAuthProviderService } from "./azureOAuthProviderService";
 import { GithubOAuthProviderService } from "./githubOAuthProviderService";
@@ -60,6 +62,8 @@ export const serviceContainer = {
   matchService: new MatchService(),
   venueService: new VenueService(),
   tournamentVenueService: new TournamentVenueService(),
+  fanService: new FanService(),
+  fanTeamService: new FanTeamService(),
 };
 
 export type ServiceContainer = typeof serviceContainer;

@@ -1,3 +1,5 @@
+import { Fan } from "../models/FanTeam";
+import { IFanService } from "./interfaces/IFanService";
 import { SportsApiError, sportsRequest } from "./sportsHttp";
 
 const FAN_ROLE_NAMES = new Set([
@@ -23,5 +25,16 @@ export async function registerFan(userId: number): Promise<void> {
       return;
     }
     throw error;
+  }
+}
+
+export class FanService implements IFanService {
+  async getAll(): Promise<Fan[]> {
+    const data = await sportsRequest<Fan[]>("/fans");
+    return Array.isArray(data) ? data.map((f) => new Fan(f)) : [];
+  }
+
+  async register(userId: number): Promise<void> {
+    await registerFan(userId);
   }
 }

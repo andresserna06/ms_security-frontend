@@ -28,6 +28,7 @@ const VenuesPage = React.lazy(() => import('./views/venues/VenuesPage'))
 const TournamentVenuesPage = React.lazy(
   () => import('./views/tournament-venues/TournamentVenuesPage'),
 )
+const FanTeamsPage = React.lazy(() => import('./views/fan-teams/FanTeamsPage'))
 
 export const routes = [
   { path: '/', exact: true, name: 'Inicio' },
@@ -151,6 +152,12 @@ export const routes = [
     name: 'Escenarios por Torneo',
     element: TournamentVenuesPage,
     permission: { method: 'GET', url: '/tournament-venues' },
+  },
+  {
+    path: '/fan-teams',
+    name: 'Equipos de Interés',
+    element: FanTeamsPage,
+    permission: { method: 'GET', url: '/fans/{fanId}/teams' },
   },
 ]
 
