@@ -1,12 +1,5 @@
-import {
-  Match,
-  MatchCreatePayload,
-  MatchFinishPayload,
-  MatchResultPayload,
-  MatchStatus,
-  MatchUpdatePayload,
-} from "../models/Match";
-import { IMatchService } from "./interfaces/IMatchService";
+﻿import { Match, MatchCreatePayload, MatchFinishPayload, MatchResultPayload, MatchStatus, MatchUpdatePayload } from "../models/Match";
+import { IMatchService, MatchQueryFilters } from "./interfaces/IMatchService";
 import { sportsRequest } from "./sportsHttp";
 
 function toNumber(value: unknown): number | undefined {
@@ -20,6 +13,11 @@ function toNumber(value: unknown): number | undefined {
 function toNullableNumber(value: unknown): number | null {
   const parsed = toNumber(value);
   return parsed === undefined ? null : parsed;
+}
+
+function toBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  return undefined;
 }
 
 function toStatus(value: unknown): MatchStatus {
@@ -45,6 +43,8 @@ function toMatch(dto: any): Match {
     awayScore: toNullableNumber(dto?.awayScore ?? dto?.away_score),
     homeTeamId: toNullableNumber(dto?.homeTeamId ?? dto?.home_team_id ?? dto?.homeTeam?.id),
     awayTeamId: toNullableNumber(dto?.awayTeamId ?? dto?.away_team_id ?? dto?.awayTeam?.id),
+    venueId: toNullableNumber(dto?.venueId ?? dto?.venue_id ?? dto?.venue?.id),
+    ticketSalesEnabled: toBoolean(dto?.ticketSalesEnabled ?? dto?.ticket_sales_enabled),
     phaseId: toNumber(dto?.phaseId ?? dto?.phase_id ?? dto?.phase?.id) ?? 0,
   };
 }
@@ -62,13 +62,30 @@ function buildUpdatePayload(payload: MatchUpdatePayload): MatchUpdatePayload {
   if (payload.phaseId !== undefined) body.phaseId = Number(payload.phaseId);
   if (payload.homeTeamId !== undefined) body.homeTeamId = Number(payload.homeTeamId);
   if (payload.awayTeamId !== undefined) body.awayTeamId = Number(payload.awayTeamId);
+  if (payload.venueId !== undefined) body.venueId = payload.venueId === null ? null : Number(payload.venueId);
+  if (payload.ticketSalesEnabled !== undefined) body.ticketSalesEnabled = Boolean(payload.ticketSalesEnabled);
   return body;
 }
 
+function buildQuery(filters?: MatchQueryFilters): string {
+  if (!filters) return "";
+  const params = new URLSearchParams();
+  if (filters.tournamentId !== undefined) params.set("tournamentId", String(filters.tournamentId));
+  if (filters.phaseId !== undefined) params.set("phaseId", String(filters.phaseId));
+  if (filters.salesEnabled !== undefined) params.set("salesEnabled", String(filters.salesEnabled));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 export class MatchService implements IMatchService {
-  async getAll(): Promise<Match[]> {
-    const data = await sportsRequest<any[]>("/matches");
+  async getAll(filters?: MatchQueryFilters): Promise<Match[]> {
+    const data = await sportsRequest<any[]>(`/matches${buildQuery(filters)}`);
     return Array.isArray(data) ? data.map(toMatch) : [];
+  }
+
+  async getById(id: number): Promise<Match> {
+    const data = await sportsRequest<any>(`/matches/${id}`);
+    return toMatch(data);
   }
 
   async getByPhase(phaseId: number): Promise<Match[]> {
@@ -128,6 +145,18 @@ export class MatchService implements IMatchService {
         awayScore: Number(payload.awayScore),
       }),
     });
+    if (data && typeof data === "object") return toMatch(data);
+    return undefined;
+  }
+
+  async enableTicketSales(id: number): Promise<Match | void> {
+    const data = await sportsRequest<any>(`/matches/${id}/ticket-sales/enable`, { method: "PATCH" });
+    if (data && typeof data === "object") return toMatch(data);
+    return undefined;
+  }
+
+  async disableTicketSales(id: number): Promise<Match | void> {
+    const data = await sportsRequest<any>(`/matches/${id}/ticket-sales/disable`, { method: "PATCH" });
     if (data && typeof data === "object") return toMatch(data);
     return undefined;
   }

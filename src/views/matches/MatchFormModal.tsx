@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { Match } from "../../models/Match";
 import { Phase } from "../../models/Phase";
 import { Team } from "../../models/Team";
 import { Tournament } from "../../models/Tournament";
+import { Venue } from "../../models/Venue";
 import GenericModal from "../../components/common/GenericModal";
 import GenericButton from "../../components/common/GenericButton";
 import Alert from "../../components/common/Alert";
@@ -13,6 +14,8 @@ export interface MatchFormValues {
   homeTeamId?: number;
   awayTeamId?: number;
   scheduledAt: string;
+  venueId?: number | null;
+  ticketSalesEnabled?: boolean;
 }
 
 interface MatchFormModalProps {
@@ -21,6 +24,7 @@ interface MatchFormModalProps {
   tournaments: Tournament[];
   phases: Phase[];
   teams: Team[];
+  venues: Venue[];
   groupTeamsByPhaseId: Record<number, Team[]>;
   confirmedTeamsByTournamentId: Record<number, Team[]>;
   defaultTournamentId?: string;
@@ -47,6 +51,7 @@ export default function MatchFormModal({
   tournaments,
   phases,
   teams,
+  venues,
   groupTeamsByPhaseId,
   confirmedTeamsByTournamentId,
   defaultTournamentId = "",
@@ -62,6 +67,8 @@ export default function MatchFormModal({
   const [phaseId, setPhaseId] = useState<string>("");
   const [homeTeamId, setHomeTeamId] = useState<string>("");
   const [awayTeamId, setAwayTeamId] = useState<string>("");
+  const [venueId, setVenueId] = useState<string>("");
+  const [ticketSalesEnabled, setTicketSalesEnabled] = useState<boolean>(false);
   const [scheduledAt, setScheduledAt] = useState<string>("");
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
 
@@ -119,6 +126,8 @@ export default function MatchFormModal({
     setPhaseId(nextPhaseId || "");
     setHomeTeamId(match?.homeTeamId ? String(match.homeTeamId) : "");
     setAwayTeamId(match?.awayTeamId ? String(match.awayTeamId) : "");
+    setVenueId(match?.venueId ? String(match.venueId) : "");
+    setTicketSalesEnabled(Boolean(match?.ticketSalesEnabled));
     setScheduledAt(toLocalInput(match?.scheduledAt ?? ""));
     setLocalErrors({});
   }, [visible, match, phases, defaultTournamentId, defaultPhaseId]);
@@ -177,6 +186,8 @@ export default function MatchFormModal({
       homeTeamId: homeTeamId ? Number(homeTeamId) : undefined,
       awayTeamId: awayTeamId ? Number(awayTeamId) : undefined,
       scheduledAt: new Date(scheduledAt).toISOString(),
+      venueId: venueId ? Number(venueId) : null,
+      ticketSalesEnabled,
     };
   };
 
@@ -289,6 +300,25 @@ export default function MatchFormModal({
         </div>
 
         <div className="mb-3">
+          <label htmlFor="match-venue" className="form-label">Escenario</label>
+          <select
+            id="match-venue"
+            className={`form-select ${mergedErrors.venueId ? "is-invalid" : ""}`}
+            value={venueId}
+            onChange={(e) => setVenueId(e.target.value)}
+            disabled={submitting}
+          >
+            <option value="">Sin escenario</option>
+            {venues.map((venue) => (
+              <option key={venue.id} value={String(venue.id)}>
+                {venue.name}{venue.city ? ` - ${venue.city}` : ""}
+              </option>
+            ))}
+          </select>
+          {mergedErrors.venueId ? <div className="invalid-feedback">{mergedErrors.venueId}</div> : null}
+        </div>
+
+        <div className="mb-3">
           <label htmlFor="match-scheduled-at" className="form-label">Fecha y hora <span className="text-danger">*</span></label>
           <input
             id="match-scheduled-at"
@@ -299,6 +329,20 @@ export default function MatchFormModal({
             disabled={submitting || !phaseId}
           />
           {mergedErrors.scheduledAt ? <div className="invalid-feedback">{mergedErrors.scheduledAt}</div> : null}
+        </div>
+
+        <div className="form-check">
+          <input
+            id="match-ticket-sales-enabled"
+            type="checkbox"
+            className="form-check-input"
+            checked={ticketSalesEnabled}
+            onChange={(e) => setTicketSalesEnabled(e.target.checked)}
+            disabled={submitting}
+          />
+          <label htmlFor="match-ticket-sales-enabled" className="form-check-label">
+            Venta de entradas habilitada
+          </label>
         </div>
       </form>
     </GenericModal>

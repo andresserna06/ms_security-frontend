@@ -3,6 +3,7 @@ import { CBadge, CTooltip } from "@coreui/react";
 import CIcon from "@coreui/icons-react";
 import {
   cilBasketball,
+  cilCart,
   cilCheckCircle,
   cilCompass,
   cilMediaPlay,
@@ -13,6 +14,7 @@ import { Ball } from "../../models/Ball";
 import { Match, MATCH_STATUS_COLORS, MATCH_STATUS_LABELS } from "../../models/Match";
 import { Phase } from "../../models/Phase";
 import { Team } from "../../models/Team";
+import { Venue } from "../../models/Venue";
 import GenericTable, { TableColumn } from "../../components/common/GenericTable";
 
 interface MatchesTableProps {
@@ -20,6 +22,7 @@ interface MatchesTableProps {
   phasesById: Map<number, Phase>;
   teamsById: Map<number, Team>;
   ballsByMatchId?: Map<number, Ball>;
+  venuesById: Map<number, Venue>;
   isLoading: boolean;
   errorMessage?: string;
   onStart: (match: Match) => void;
@@ -28,6 +31,7 @@ interface MatchesTableProps {
   onFinish: (match: Match) => void;
   onOpenBall?: (match: Match) => void;
   onViewBoard?: (match: Match) => void;
+  onToggleSales: (match: Match) => void;
 }
 
 function formatDateTime(value: string): string {
@@ -44,7 +48,7 @@ function formatDateTime(value: string): string {
 
 function teamLabel(teamsById: Map<number, Team>, teamId: number | null): string {
   if (teamId === null || teamId === undefined) return "Por definir";
-  return teamsById.get(teamId)?.name ?? `Equipo #${teamId}`;
+  return teamsById.get(teamId)?.name ?? "Equipo";
 }
 
 export default function MatchesTable({
@@ -52,6 +56,7 @@ export default function MatchesTable({
   phasesById,
   teamsById,
   ballsByMatchId,
+  venuesById,
   isLoading,
   errorMessage = "No fue posible obtener los partidos.",
   onStart,
@@ -60,6 +65,7 @@ export default function MatchesTable({
   onFinish,
   onOpenBall,
   onViewBoard,
+  onToggleSales,
 }: MatchesTableProps) {
   const columns: TableColumn<Match>[] = [
     {
@@ -90,8 +96,23 @@ export default function MatchesTable({
       ),
     },
     {
+      header: "Escenario",
+      render: (match) => {
+        if (match.venueId === null || match.venueId === undefined) return "Sin escenario";
+        return venuesById.get(match.venueId)?.name ?? "Escenario";
+      },
+    },
+    {
+      header: "Venta",
+      render: (match) => (
+        <CBadge color={match.ticketSalesEnabled ? "success" : "secondary"} shape="rounded-pill">
+          {match.ticketSalesEnabled ? "Habilitada" : "Deshabilitada"}
+        </CBadge>
+      ),
+    },
+    {
       header: "Fase",
-      render: (match) => phasesById.get(match.phaseId)?.name ?? `Fase #${match.phaseId}`,
+      render: (match) => phasesById.get(match.phaseId)?.name ?? "Fase",
     },
     {
       header: "Acciones",
@@ -191,6 +212,31 @@ export default function MatchesTable({
                 }}
               >
                 <CIcon icon={cilBasketball} size="sm" />
+              </button>
+            </CTooltip>
+
+            <CTooltip
+              content={
+                match.ticketSalesEnabled
+                  ? "Deshabilitar venta de entradas"
+                  : "Habilitar venta de entradas"
+              }
+            >
+              <button
+                type="button"
+                className={`btn btn-sm btn-icon-action shadow-sm ${
+                  match.ticketSalesEnabled
+                    ? "btn-sports-finish"
+                    : "btn-sports-edit"
+                }`}
+                aria-label={
+                  match.ticketSalesEnabled
+                    ? "Deshabilitar venta"
+                    : "Habilitar venta"
+                }
+                onClick={() => onToggleSales(match)}
+              >
+                <CIcon icon={cilCart} size="sm" />
               </button>
             </CTooltip>
           </div>

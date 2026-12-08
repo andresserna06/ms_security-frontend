@@ -1,4 +1,4 @@
-import {
+﻿import {
   ListSubVenuesFilters,
   ListVenuesFilters,
   Venue,
@@ -40,11 +40,11 @@ function sanitizeVenuePayload(payload: VenuePayload): Record<string, unknown> {
   };
 
   if (payload.address !== undefined) {
-    const trimmed = payload.address.trim();
+    const trimmed = (payload.address ?? "").toString().trim();
     if (trimmed) body.address = trimmed;
   }
 
-  if (payload.capacity !== undefined && !Number.isNaN(Number(payload.capacity))) {
+  if (payload.capacity !== undefined && payload.capacity !== null && !Number.isNaN(Number(payload.capacity))) {
     body.capacity = Number(payload.capacity);
   }
 

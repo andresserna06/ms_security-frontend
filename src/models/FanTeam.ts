@@ -1,14 +1,4 @@
-export class Fan {
-  id!: number;
-  userId!: number;
-  active!: boolean;
-
-  constructor(data?: Partial<Fan>) {
-    if (data) {
-      Object.assign(this, data);
-    }
-  }
-}
+﻿export { Fan } from "./Fan";
 
 export interface FanTeamTeamSummary {
   id: number;
@@ -22,7 +12,7 @@ export class FanTeam {
   id!: number;
   fanId!: number;
   teamId!: number;
-  fan?: Fan;
+  fan?: import("./Fan").Fan;
   team?: FanTeamTeamSummary;
 
   constructor(data?: Partial<FanTeam>) {

@@ -1,4 +1,4 @@
-export type MatchStatus = "SCHEDULED" | "IN_PROGRESS" | "FINISHED" | "CANCELLED";
+﻿export type MatchStatus = "SCHEDULED" | "IN_PROGRESS" | "FINISHED" | "CANCELLED";
 
 export interface Match {
   id: number;
@@ -9,6 +9,7 @@ export interface Match {
   homeTeamId: number | null;
   awayTeamId: number | null;
   venueId?: number | null;
+  ticketSalesEnabled?: boolean;
   phaseId: number;
 }
 
@@ -23,6 +24,8 @@ export interface MatchUpdatePayload {
   phaseId?: number;
   homeTeamId?: number;
   awayTeamId?: number;
+  venueId?: number | null;
+  ticketSalesEnabled?: boolean;
 }
 
 export interface MatchResultPayload {

@@ -1,15 +1,15 @@
-import React from 'react'
+﻿import React from 'react'
 
 // Dashboard
 const Dashboard = React.lazy(() => import('./views/dashboard/DashboardPage'))
 
-// Administración y Seguridad
+// Administraci�n y Seguridad
 const UsersPage = React.lazy(() => import('./views/users/UsersPage'))
 const Roles = React.lazy(() => import('./views/roles/Roles'))
 const RolePermissions = React.lazy(() => import('./views/role-permissions/RolePermissions'))
 const Permissions = React.lazy(() => import('./views/permissions/Permissions'))
 
-// Gestión Deportiva
+// Gesti�n Deportiva
 const TeamsPage = React.lazy(() => import('./views/teams/TeamsPage'))
 const TeamSportsPage = React.lazy(() => import('./views/team-sports/TeamSportsPage'))
 const TournamentsPage = React.lazy(() => import('./views/tournaments/TournamentsPage'))
@@ -24,6 +24,19 @@ const PhasesPage = React.lazy(() => import('./views/phases/PhasesPage'))
 const MatchesPage = React.lazy(() => import('./views/matches/MatchesPage'))
 const PlayerProfilePage = React.lazy(() => import('./views/player-profile/PlayerProfilePage'))
 const MatchResultsPage = React.lazy(() => import('./views/match-results/MatchResultsPage'))
+const SeatingZonesPage = React.lazy(() => import('./views/seating-zones/SeatingZonesPage'))
+const FanPaymentMethodsPage = React.lazy(
+  () => import('./views/fan-payment-methods/FanPaymentMethodsPage'),
+)
+
+const TicketPurchasePage = React.lazy(() => import('./views/ticket-sales/TicketPurchasePage'))
+const TicketPurchaseCheckoutPage = React.lazy(
+  () => import('./views/ticket-sales/TicketPurchaseCheckoutPage'),
+)
+const TicketPurchaseResultPage = React.lazy(
+  () => import('./views/ticket-sales/TicketPurchaseResultPage'),
+)
+const MyTicketsPage = React.lazy(() => import('./views/ticket-sales/MyTicketsPage'))
 const VenuesPage = React.lazy(() => import('./views/venues/VenuesPage'))
 const TournamentVenuesPage = React.lazy(
   () => import('./views/tournament-venues/TournamentVenuesPage'),
@@ -130,6 +143,42 @@ export const routes = [
     permission: { method: 'GET', url: '/matches' },
   },
   {
+    path: '/seating-zones',
+    name: 'Localidades',
+    element: SeatingZonesPage,
+    permission: { method: 'GET', url: '/seating-zones' },
+  },
+  {
+    path: '/fan-payment-methods',
+    name: 'Medios de pago',
+    element: FanPaymentMethodsPage,
+    permission: { method: 'GET', url: '/fan-payment-methods' },
+  },
+  {
+    path: '/ticket-purchase',
+    name: 'Comprar entrada',
+    element: TicketPurchasePage,
+    permission: { method: 'GET', url: '/matches' },
+  },
+  {
+    path: '/ticket-purchase/result',
+    name: 'Resultado del pago',
+    element: TicketPurchaseResultPage,
+    permission: { method: 'GET', url: '/matches' },
+  },
+  {
+    path: '/ticket-purchase/:matchId',
+    name: 'Comprar entrada',
+    element: TicketPurchaseCheckoutPage,
+    permission: { method: 'GET', url: '/matches' },
+  },
+  {
+    path: '/my-tickets',
+    name: 'Mis boletos',
+    element: MyTicketsPage,
+    permission: { method: 'GET', url: '/tickets' },
+  },
+  {
     path: '/player-profile',
     name: 'Perfil Deportivo',
     element: PlayerProfilePage,
@@ -161,7 +210,7 @@ export const routes = [
   },
   {
     path: '/fan-teams',
-    name: 'Equipos de Interés',
+    name: 'Equipos de Inter�s',
     element: FanTeamsPage,
     permission: { method: 'GET', url: '/fans/{fanId}/teams' },
   },

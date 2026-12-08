@@ -1,4 +1,4 @@
-import { RoleService } from "./roleService";
+﻿import { RoleService } from "./roleService";
 import { PermissionService } from "./permissionService";
 import { UserRoleService } from "./userRoleService";
 import { UserService } from "./userService";
@@ -19,8 +19,12 @@ import { GroupService } from "./groupService";
 import { FinalPhaseService } from "./finalPhaseService";
 import { MatchService } from "./matchService";
 import { VenueService } from "./venueService";
-import { TournamentVenueService } from "./tournamentVenueService";
+import { SeatingZoneService } from "./seatingZoneService";
+import { PaymentMethodService } from "./paymentMethodService";
+import { FanPaymentMethodService } from "./fanPaymentMethodService";
 import { FanService } from "./fanService";
+import { TicketService } from "./ticketService";
+import { TournamentVenueService } from "./tournamentVenueService";
 import { FanTeamService } from "./fanTeamService";
 import { MatchTrackingService } from "./matchTrackingService";
 import { BallService } from "./ballService";
@@ -65,8 +69,12 @@ export const serviceContainer = {
   finalPhaseService: new FinalPhaseService(),
   matchService: new MatchService(),
   venueService: new VenueService(),
-  tournamentVenueService: new TournamentVenueService(),
+  seatingZoneService: new SeatingZoneService(),
+  paymentMethodService: new PaymentMethodService(),
+  fanPaymentMethodService: new FanPaymentMethodService(),
   fanService: new FanService(),
+  ticketService: new TicketService(),
+  tournamentVenueService: new TournamentVenueService(),
   fanTeamService: new FanTeamService(),
   matchTrackingService: new MatchTrackingService(),
   ballService: new BallService(),
