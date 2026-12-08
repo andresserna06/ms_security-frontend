@@ -262,6 +262,33 @@ body {
   }
 }
 
+.btn.btn-sports-finish,
+.btn-sports-finish {
+  --cui-btn-color: #ffffff;
+  --cui-btn-bg: #ea580c;
+  --cui-btn-border-color: #ea580c;
+  --cui-btn-hover-color: #ffffff;
+  --cui-btn-hover-bg: #c2410c;
+  --cui-btn-hover-border-color: #c2410c;
+  background-color: #ea580c !important;
+  border-color: #ea580c !important;
+  color: #ffffff !important;
+  font-weight: 600;
+
+  &:hover,
+  &:focus {
+    background-color: #c2410c !important;
+    border-color: #c2410c !important;
+    color: #ffffff !important;
+  }
+
+  &:disabled {
+    background-color: #fdba74 !important;
+    border-color: #fdba74 !important;
+    color: #ffffff !important;
+  }
+}
+
 .btn-icon-action {
   width: 32px;
   height: 32px;

@@ -219,7 +219,7 @@ export default function MatchScoreCard({
 
             <button
               type="button"
-              className="btn btn-sports-deactivate d-inline-flex align-items-center gap-2"
+              className="btn btn-sports-finish d-inline-flex align-items-center gap-2"
               disabled={!canFinish || busy}
               onClick={handleFinishClick}
             >

@@ -29,6 +29,9 @@ const TournamentVenuesPage = React.lazy(
   () => import('./views/tournament-venues/TournamentVenuesPage'),
 )
 const FanTeamsPage = React.lazy(() => import('./views/fan-teams/FanTeamsPage'))
+const MatchTrackingPage = React.lazy(
+  () => import('./views/match-tracking/MatchTrackingPage'),
+)
 
 export const routes = [
   { path: '/', exact: true, name: 'Inicio' },
@@ -158,6 +161,18 @@ export const routes = [
     name: 'Equipos de Interés',
     element: FanTeamsPage,
     permission: { method: 'GET', url: '/fans/{fanId}/teams' },
+  },
+  {
+    path: '/match-tracking',
+    name: 'Seguimiento en Vivo',
+    element: MatchTrackingPage,
+    permission: { method: 'GET', url: '/matches/{matchId}/board' },
+  },
+  {
+    path: '/match-tracking/:matchId',
+    name: 'Seguimiento en Vivo',
+    element: MatchTrackingPage,
+    permission: { method: 'GET', url: '/matches/{matchId}/board' },
   },
 ]
 

@@ -1,5 +1,15 @@
 import React from "react";
-import { CBadge } from "@coreui/react";
+import { CBadge, CTooltip } from "@coreui/react";
+import CIcon from "@coreui/icons-react";
+import {
+  cilBasketball,
+  cilCheckCircle,
+  cilCompass,
+  cilMediaPlay,
+  cilPencil,
+  cilTrash,
+} from "@coreui/icons";
+import { Ball } from "../../models/Ball";
 import { Match, MATCH_STATUS_COLORS, MATCH_STATUS_LABELS } from "../../models/Match";
 import { Phase } from "../../models/Phase";
 import { Team } from "../../models/Team";
@@ -9,12 +19,15 @@ interface MatchesTableProps {
   matches: Match[] | null;
   phasesById: Map<number, Phase>;
   teamsById: Map<number, Team>;
+  ballsByMatchId?: Map<number, Ball>;
   isLoading: boolean;
   errorMessage?: string;
   onStart: (match: Match) => void;
   onEdit: (match: Match) => void;
   onDelete: (match: Match) => void;
   onFinish: (match: Match) => void;
+  onOpenBall?: (match: Match) => void;
+  onViewBoard?: (match: Match) => void;
 }
 
 function formatDateTime(value: string): string {
@@ -38,12 +51,15 @@ export default function MatchesTable({
   matches,
   phasesById,
   teamsById,
+  ballsByMatchId,
   isLoading,
   errorMessage = "No fue posible obtener los partidos.",
   onStart,
   onEdit,
   onDelete,
   onFinish,
+  onOpenBall,
+  onViewBoard,
 }: MatchesTableProps) {
   const columns: TableColumn<Match>[] = [
     {
@@ -79,28 +95,107 @@ export default function MatchesTable({
     },
     {
       header: "Acciones",
-      render: (match) => (
-        <div className="d-flex gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
-          {match.status === "SCHEDULED" ? (
-            <>
-              <button type="button" className="btn btn-sm btn-outline-success" onClick={() => onStart(match)}>
-                Iniciar
+      render: (match) => {
+        const assignedBall = ballsByMatchId?.get(match.id);
+        const isEditableStatus =
+          match.status === "SCHEDULED" || match.status === "IN_PROGRESS";
+
+        return (
+          <div className="d-flex align-items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            {match.status === "IN_PROGRESS" ? (
+              <>
+                {onViewBoard ? (
+                  <CTooltip content="Ver pizarra en vivo">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-sports-primary btn-icon-action shadow-sm"
+                      aria-label="Ver pizarra en vivo"
+                      onClick={() => onViewBoard(match)}
+                    >
+                      <CIcon icon={cilCompass} size="sm" />
+                    </button>
+                  </CTooltip>
+                ) : null}
+                <CTooltip content="Finalizar partido">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-sports-finish btn-icon-action shadow-sm"
+                    aria-label="Finalizar partido"
+                    onClick={() => onFinish(match)}
+                  >
+                    <CIcon icon={cilCheckCircle} size="sm" />
+                  </button>
+                </CTooltip>
+              </>
+            ) : null}
+
+            {match.status === "SCHEDULED" ? (
+              <>
+                <CTooltip content="Iniciar partido">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-sports-primary btn-icon-action shadow-sm"
+                    aria-label="Iniciar partido"
+                    onClick={() => onStart(match)}
+                  >
+                    <CIcon icon={cilMediaPlay} size="sm" />
+                  </button>
+                </CTooltip>
+                <CTooltip content="Editar partido">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-sports-edit btn-icon-action shadow-sm"
+                    aria-label="Editar partido"
+                    onClick={() => onEdit(match)}
+                  >
+                    <CIcon icon={cilPencil} size="sm" />
+                  </button>
+                </CTooltip>
+                <CTooltip content="Eliminar partido">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger text-white btn-icon-action shadow-sm"
+                    aria-label="Eliminar partido"
+                    onClick={() => onDelete(match)}
+                  >
+                    <CIcon icon={cilTrash} size="sm" />
+                  </button>
+                </CTooltip>
+              </>
+            ) : null}
+
+            <CTooltip
+              content={
+                assignedBall
+                  ? `Pelota asociada: ${assignedBall.serialNumber}`
+                  : "Sin pelota asociada"
+              }
+            >
+              <button
+                type="button"
+                className={`btn btn-sm btn-icon-action shadow-sm ${
+                  assignedBall ? "btn-sports-edit" : "btn-sports-deactivate"
+                }`}
+                aria-label={
+                  assignedBall
+                    ? `Pelota asociada: ${assignedBall.serialNumber}`
+                    : "Sin pelota asociada"
+                }
+                onClick={() => {
+                  if (onOpenBall && isEditableStatus) {
+                    onOpenBall(match);
+                  }
+                }}
+                style={{
+                  cursor: onOpenBall && isEditableStatus ? "pointer" : "default",
+                }}
+              >
+                <CIcon icon={cilBasketball} size="sm" />
               </button>
-              <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => onEdit(match)}>
-                Editar
-              </button>
-              <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => onDelete(match)}>
-                Eliminar
-              </button>
-            </>
-          ) : null}
-          {match.status === "IN_PROGRESS" ? (
-            <button type="button" className="btn btn-sm btn-outline-success" onClick={() => onFinish(match)}>
-              Finalizar
-            </button>
-          ) : null}
-        </div>
-      ),
+            </CTooltip>
+          </div>
+        );
+      },
     },
   ];
 

@@ -20,6 +20,7 @@ import {
   cilLocationPin,
   cilMap,
   cilHeart,
+  cilCompass,
 } from '@coreui/icons'
 import authService from './services/authService'
 import { canAccessRoute } from './utils/routeAccess'
@@ -171,6 +172,13 @@ const _nav = [
     to: '/fan-teams',
     icon: <CIcon icon={cilHeart} customClassName="nav-icon" />,
     permission: { method: 'GET', url: '/fans/{fanId}/teams' },
+  },
+  {
+    component: CNavItem,
+    name: 'Seguimiento en Vivo',
+    to: '/match-tracking',
+    icon: <CIcon icon={cilCompass} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/matches/{matchId}/board' },
   },
 ]
 

@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Ball } from "../../models/Ball";
 import { Match, MatchFinishPayload } from "../../models/Match";
 import { Phase } from "../../models/Phase";
 import { Team } from "../../models/Team";
 import { Tournament } from "../../models/Tournament";
 import { serviceContainer } from "../../services/serviceContainer";
+import authService from "../../services/authService";
 import Alert from "../../components/common/Alert";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import Loader from "../../components/common/Loader";
 import MatchFilters from "./MatchFilters";
 import MatchesTable from "./MatchesTable";
 import MatchFormModal, { MatchFormValues } from "./MatchFormModal";
+import MatchBallModal from "./MatchBallModal";
 
 function getErrorFieldErrors(err: unknown): Record<string, string> {
   if (err && typeof err === "object" && "fieldErrors" in err) {
@@ -20,6 +24,11 @@ function getErrorFieldErrors(err: unknown): Record<string, string> {
 }
 
 export default function MatchesPage() {
+  const navigate = useNavigate();
+  const canViewBoard = authService.hasPermission("GET", "/matches/{matchId}/board");
+  const canListBalls = authService.hasPermission("GET", "/balls");
+  const canAssignBall = authService.hasPermission("POST", "/balls");
+
   const {
     matchService,
     phaseService,
@@ -27,11 +36,13 @@ export default function MatchesPage() {
     teamService,
     groupService,
     registrationService,
+    ballService,
   } = serviceContainer;
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [phases, setPhases] = useState<Phase[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [balls, setBalls] = useState<Ball[]>([]);
   const [matches, setMatches] = useState<Match[] | null>(null);
 
   const [selectedTournamentId, setSelectedTournamentId] = useState<string>("");
@@ -53,12 +64,16 @@ export default function MatchesPage() {
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [matchToDelete, setMatchToDelete] = useState<Match | null>(null);
   const [matchToFinish, setMatchToFinish] = useState<Match | null>(null);
+  const [showBallModal, setShowBallModal] = useState<boolean>(false);
+  const [defaultBallMatchId, setDefaultBallMatchId] = useState<number | null>(null);
+  const [savingBall, setSavingBall] = useState<boolean>(false);
 
   const [groupTeamsByPhaseId, setGroupTeamsByPhaseId] = useState<Record<number, Team[]>>({});
   const [confirmedTeamsByTournamentId, setConfirmedTeamsByTournamentId] = useState<Record<number, Team[]>>({});
 
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   const phasesById = useMemo(() => new Map(phases.map((phase) => [phase.id, phase])), [phases]);
+  const ballsByMatchId = useMemo(() => new Map(balls.map((ball) => [ball.matchId, ball])), [balls]);
 
   const tournamentPhases = useMemo(
     () =>
@@ -90,6 +105,16 @@ export default function MatchesPage() {
     });
   }, [matches, selectedTournamentId, selectedPhaseId, searchTerm, phasesById, teamsById]);
 
+  const loadBalls = useCallback(async () => {
+    if (!canListBalls) return;
+    try {
+      const ballsData = await ballService.getAll();
+      setBalls(ballsData);
+    } catch {
+      // Si no se pueden listar pelotas, el modal sigue permitiendo asignar por partido.
+    }
+  }, [canListBalls, ballService]);
+
   const loadCatalogs = useCallback(async () => {
     setLoadingCatalogs(true);
     setPageError(null);
@@ -102,12 +127,13 @@ export default function MatchesPage() {
       setTournaments(tournamentsData);
       setTeams(teamsData);
       setPhases(phasesData);
+      await loadBalls();
     } catch (err: any) {
       setPageError(err?.message || "No fue posible cargar los catálogos.");
     } finally {
       setLoadingCatalogs(false);
     }
-  }, [tournamentService, teamService, phaseService]);
+  }, [tournamentService, teamService, phaseService, loadBalls]);
 
   const loadMatches = useCallback(async () => {
     setLoadingMatches(true);
@@ -302,6 +328,37 @@ export default function MatchesPage() {
     }
   };
 
+  const handleSaveBall = async (matchId: number, serialNumber: string) => {
+    setSavingBall(true);
+    setSuccess(null);
+    try {
+      const existingBall = ballsByMatchId.get(matchId);
+      const saved = existingBall
+        ? await ballService.update(existingBall.id, {
+            matchId,
+            serialNumber,
+          })
+        : await ballService.create({
+            matchId,
+            serialNumber,
+          });
+      setBalls((prev) => {
+        const filtered = prev.filter(
+          (b) => b.id !== saved.id && b.matchId !== saved.matchId,
+        );
+        return [...filtered, saved];
+      });
+      setShowBallModal(false);
+      setSuccess(
+        existingBall
+          ? `Pelota "${saved.serialNumber}" actualizada correctamente.`
+          : `Pelota "${saved.serialNumber}" asignada correctamente al partido #${matchId}.`,
+      );
+    } finally {
+      setSavingBall(false);
+    }
+  };
+
   if (loadingCatalogs) {
     return (
       <div className="container-fluid mt-3">
@@ -316,9 +373,24 @@ export default function MatchesPage() {
         <div>
           <h2 className="mb-0 fw-bold">Partidos</h2>
         </div>
-        <button type="button" className="btn btn-sports-primary" onClick={openCreate}>
-          Crear partido
-        </button>
+        <div className="d-flex gap-2 flex-wrap">
+          {canAssignBall ? (
+            <button
+              type="button"
+              className="btn btn-sports-outline"
+              onClick={() => {
+                setSuccess(null);
+                setDefaultBallMatchId(null);
+                setShowBallModal(true);
+              }}
+            >
+              Crear pelota
+            </button>
+          ) : null}
+          <button type="button" className="btn btn-sports-primary" onClick={openCreate}>
+            Crear partido
+          </button>
+        </div>
       </div>
 
       {pageError ? <Alert type="danger" message={pageError} onClose={() => setPageError(null)} /> : null}
@@ -345,12 +417,27 @@ export default function MatchesPage() {
             matches={filteredMatches}
             phasesById={phasesById}
             teamsById={teamsById}
+            ballsByMatchId={ballsByMatchId}
             isLoading={loadingMatches}
             errorMessage={tableError}
             onStart={handleStart}
             onEdit={openEdit}
             onDelete={(match) => setMatchToDelete(match)}
             onFinish={(match) => setMatchToFinish(match)}
+            onOpenBall={
+              canAssignBall
+                ? (match) => {
+                    setSuccess(null);
+                    setDefaultBallMatchId(match.id);
+                    setShowBallModal(true);
+                  }
+                : undefined
+            }
+            onViewBoard={
+              canViewBoard
+                ? (match) => navigate(`/match-tracking/${match.id}`)
+                : undefined
+            }
           />
         </div>
       </div>
@@ -407,6 +494,22 @@ export default function MatchesPage() {
         }}
       />
 
+
+      <MatchBallModal
+        visible={showBallModal}
+        matches={matches ?? []}
+        teamsById={teamsById}
+        ballsByMatchId={ballsByMatchId}
+        defaultMatchId={defaultBallMatchId}
+        submitting={savingBall}
+        onClose={() => {
+          if (!savingBall) {
+            setShowBallModal(false);
+            setDefaultBallMatchId(null);
+          }
+        }}
+        onSubmit={handleSaveBall}
+      />
 
     </div>
   );

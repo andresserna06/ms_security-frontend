@@ -1,4 +1,7 @@
 import React from "react";
+import { CTooltip } from "@coreui/react";
+import CIcon from "@coreui/icons-react";
+import { cilPencil, cilTrash } from "@coreui/icons";
 import { Phase, getFinalRoundLabel } from "../../models/Phase";
 import GenericTable, { TableColumn } from "../../components/common/GenericTable";
 
@@ -29,21 +32,27 @@ export default function PhasesTable({
     {
       header: "Acciones",
       render: (phase) => (
-        <div className="d-flex gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-primary"
-            onClick={() => onEdit(phase)}
-          >
-            Editar
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-danger"
-            onClick={() => onDelete(phase)}
-          >
-            Eliminar
-          </button>
+        <div className="d-flex align-items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <CTooltip content="Editar fase">
+            <button
+              type="button"
+              className="btn btn-sm btn-sports-edit btn-icon-action shadow-sm"
+              aria-label="Editar fase"
+              onClick={() => onEdit(phase)}
+            >
+              <CIcon icon={cilPencil} size="sm" />
+            </button>
+          </CTooltip>
+          <CTooltip content="Eliminar fase">
+            <button
+              type="button"
+              className="btn btn-sm btn-danger text-white btn-icon-action shadow-sm"
+              aria-label="Eliminar fase"
+              onClick={() => onDelete(phase)}
+            >
+              <CIcon icon={cilTrash} size="sm" />
+            </button>
+          </CTooltip>
         </div>
       ),
     },

@@ -5,7 +5,9 @@ import {
 } from "../utils/entityNameRegistry";
 
 export const SPORTS_BASE_URL = (
-  import.meta.env.VITE_URL_SPORTS || "http://localhost:3001"
+  import.meta.env.VITE_URL_SPORTS ||
+  import.meta.env.VITE_MS_SPORTS_URL ||
+  "http://localhost:3001"
 ).replace(/\/+$/, "");
 
 export class SportsApiError extends Error {

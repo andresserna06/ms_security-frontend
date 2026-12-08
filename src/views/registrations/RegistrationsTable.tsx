@@ -1,5 +1,7 @@
 import React from "react";
-import { CBadge } from "@coreui/react";
+import { CBadge, CTooltip } from "@coreui/react";
+import CIcon from "@coreui/icons-react";
+import { cilBan, cilCheckCircle } from "@coreui/icons";
 import { Registration } from "../../models/Registration";
 import GenericTable, { TableColumn } from "../../components/common/GenericTable";
 
@@ -65,16 +67,19 @@ export default function RegistrationsTable({
             return <span className="text-body-secondary small">-</span>;
           }
           return (
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-success"
-              onClick={(e) => {
-                e.stopPropagation();
-                onConfirm(registration);
-              }}
-            >
-              Reintegrar
-            </button>
+            <CTooltip content="Reintegrar inscripción">
+              <button
+                type="button"
+                className="btn btn-sm btn-sports-primary btn-icon-action shadow-sm"
+                aria-label="Reintegrar inscripción"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onConfirm(registration);
+                }}
+              >
+                <CIcon icon={cilCheckCircle} size="sm" />
+              </button>
+            </CTooltip>
           );
         }
 
@@ -83,16 +88,19 @@ export default function RegistrationsTable({
         }
 
         return (
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-danger"
-            onClick={(e) => {
-              e.stopPropagation();
-              onWithdraw(registration);
-            }}
-          >
-            Retirar
-          </button>
+          <CTooltip content="Retirar inscripción">
+            <button
+              type="button"
+              className="btn btn-sm btn-danger text-white btn-icon-action shadow-sm"
+              aria-label="Retirar inscripción"
+              onClick={(e) => {
+                e.stopPropagation();
+                onWithdraw(registration);
+              }}
+            >
+              <CIcon icon={cilBan} size="sm" />
+            </button>
+          </CTooltip>
         );
       },
     },
