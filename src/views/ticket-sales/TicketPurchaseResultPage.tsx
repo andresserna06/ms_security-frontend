@@ -9,10 +9,6 @@ import Loader from "../../components/common/Loader";
 const POLL_INTERVAL_MS = 4000;
 const MAX_ATTEMPTS = 20;
 
-function dbg(event: string, data?: Record<string, unknown>) {
-  console.info("[EPAYCO-DBG]", { ts: new Date().toISOString(), event, ...(data ?? {}) });
-}
-
 function formatMoney(value: number | null | undefined, currency?: string | null): string {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return "-";
   const amount = Number(value).toLocaleString("es-CO");
@@ -67,34 +63,11 @@ export default function TicketPurchaseResultPage() {
   };
 
   useEffect(() => {
-    dbg("result:mount", { reference: reference || null, hash: window.location.hash, href: window.location.href });
-    const onHashChange = () => dbg("route:hashchange", { hash: window.location.hash, href: window.location.href, source: "result" });
-    const onMessage = (event: MessageEvent) => {
-      const data = event.data;
-      const dataType = data && typeof data === "object" ? (data.type ?? data.event ?? data.action ?? "object") : typeof data;
-      dbg("window:message", { origin: event.origin, dataType, sameOrigin: event.origin === window.location.origin, source: "result" });
-    };
-    const onError = (event: ErrorEvent) => {
-      dbg("window:error", { message: event.message, filename: event.filename, lineno: event.lineno, colno: event.colno, error: event.error?.message ?? null, source: "result" });
-    };
-    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-      const reason: any = event.reason;
-      dbg("window:unhandledrejection", { message: reason?.message ?? String(reason), source: "result" });
-    };
-    window.addEventListener("hashchange", onHashChange);
-    window.addEventListener("message", onMessage);
-    window.addEventListener("error", onError);
-    window.addEventListener("unhandledrejection", onUnhandledRejection);
     return () => {
-      dbg("result:unmount", { reference: reference || null, hash: window.location.hash });
-      window.removeEventListener("hashchange", onHashChange);
-      window.removeEventListener("message", onMessage);
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onUnhandledRejection);
       stoppedRef.current = true;
       clearTimer();
     };
-  }, [reference]);
+  }, []);
 
   const fetchStatus = useCallback(
     async (manual = false) => {
@@ -105,23 +78,19 @@ export default function TicketPurchaseResultPage() {
         stoppedRef.current = false;
         attemptsRef.current = 0;
         setAttempts(0);
-        dbg("poll:manual-restart", { reference, source: "result" });
       }
       setPolling(true);
       try {
-        dbg("poll:request", { reference, attempt: attemptsRef.current + 1, source: "result" });
         const data = await ticketService.getPaymentStatus(reference);
         setStatusData(data);
         setError(null);
         const normalized = String(data.status ?? "").toUpperCase();
-        dbg("poll:tick", { reference, attempt: attemptsRef.current + 1, status: normalized, ticketId: data.ticketId ?? null, source: "result" });
 
         const terminal = normalized === "PAID" || normalized === "REJECTED" || normalized === "FAILED";
         if (terminal) {
           clearTimer();
           setStopped(true);
           stoppedRef.current = true;
-          dbg("poll:terminal", { reference, status: normalized, source: "result" });
           return;
         }
 
@@ -131,7 +100,6 @@ export default function TicketPurchaseResultPage() {
           clearTimer();
           setStopped(true);
           stoppedRef.current = true;
-          dbg("poll:max-attempts", { reference, attempts: attemptsRef.current, status: normalized, source: "result" });
           return;
         }
 
@@ -142,14 +110,12 @@ export default function TicketPurchaseResultPage() {
       } catch (err: any) {
         const message = err?.message || "No fue posible consultar el estado del pago.";
         setError(message);
-        dbg("poll:error", { reference, attempt: attemptsRef.current + 1, message, source: "result" });
         attemptsRef.current += 1;
         setAttempts(attemptsRef.current);
         if (attemptsRef.current >= MAX_ATTEMPTS) {
           clearTimer();
           setStopped(true);
           stoppedRef.current = true;
-          dbg("poll:max-attempts-error", { reference, attempts: attemptsRef.current, source: "result" });
           return;
         }
         clearTimer();
@@ -168,10 +134,8 @@ export default function TicketPurchaseResultPage() {
     if (!reference) {
       setLoading(false);
       setError("No se encontró una referencia de pago guardada. Vuelve a la compra e inténtalo de nuevo.");
-      dbg("result:no-reference", { hash: window.location.hash });
       return;
     }
-    dbg("poll:start", { reference, source: "result" });
     void fetchStatus(false);
     return () => {
       stoppedRef.current = true;
@@ -234,3 +198,5 @@ export default function TicketPurchaseResultPage() {
     </div>
   );
 }
+
+

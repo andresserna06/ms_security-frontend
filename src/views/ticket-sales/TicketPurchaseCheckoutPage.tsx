@@ -17,10 +17,6 @@ import { EpaycoOpenError, isEpaycoGateway, openEpaycoCheckout } from "./epaycoCh
 const POLL_INTERVAL_MS = 4000;
 const MAX_ATTEMPTS = 20;
 
-function dbg(event: string, data?: Record<string, unknown>) {
-  console.info("[EPAYCO-DBG]", { ts: new Date().toISOString(), event, ...(data ?? {}) });
-}
-
 function formatDateTime(value: string): string {
   if (!value) return "-";
   const date = new Date(value);
@@ -106,6 +102,8 @@ export default function TicketPurchaseCheckoutPage() {
   const attemptsRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const stoppedRef = useRef(false);
+  const purchaseInFlightRef = useRef(false);
+  const checkoutOpenedForRef = useRef<string | null>(null);
 
   const teamsById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const catalogById = useMemo(() => new Map(catalog.map((m) => [m.id, m.type])), [catalog]);
@@ -137,6 +135,8 @@ export default function TicketPurchaseCheckoutPage() {
     sessionStorage.removeItem("pendingPaymentGateway");
     sessionStorage.removeItem("pendingTicketId");
     sessionStorage.removeItem("epaycoCheckoutError");
+    purchaseInFlightRef.current = false;
+    checkoutOpenedForRef.current = null;
     setPaymentReference("");
     setPaymentStatus(null);
     setPolling(false);
@@ -144,47 +144,14 @@ export default function TicketPurchaseCheckoutPage() {
     setPollAttempts(0);
     setPollStopped(false);
     attemptsRef.current = 0;
-    dbg("purchase:reset", { matchId: numericMatchId });
   };
 
   useEffect(() => {
-    dbg("purchase:mount", { matchId: numericMatchId, origin: window.location.origin, href: window.location.href });
-    const onHashChange = () => {
-      dbg("route:hashchange", { hash: window.location.hash, href: window.location.href });
-    };
-    const onMessage = (event: MessageEvent) => {
-      const data = event.data;
-      const dataType = data && typeof data === "object" ? (data.type ?? data.event ?? data.action ?? "object") : typeof data;
-      dbg("window:message", { origin: event.origin, dataType, sameOrigin: event.origin === window.location.origin });
-    };
-    const onError = (event: ErrorEvent) => {
-      dbg("window:error", {
-        message: event.message,
-        filename: event.filename,
-        lineno: event.lineno,
-        colno: event.colno,
-        error: event.error?.message ?? null,
-      });
-    };
-    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-      const reason: any = event.reason;
-      dbg("window:unhandledrejection", { message: reason?.message ?? String(reason) });
-    };
-
-    window.addEventListener("hashchange", onHashChange);
-    window.addEventListener("message", onMessage);
-    window.addEventListener("error", onError);
-    window.addEventListener("unhandledrejection", onUnhandledRejection);
     return () => {
-      dbg("purchase:unmount", { matchId: numericMatchId, hash: window.location.hash });
-      window.removeEventListener("hashchange", onHashChange);
-      window.removeEventListener("message", onMessage);
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onUnhandledRejection);
       stoppedRef.current = true;
       clearTimer();
     };
-  }, [numericMatchId]);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -295,23 +262,19 @@ export default function TicketPurchaseCheckoutPage() {
         stoppedRef.current = false;
         attemptsRef.current = 0;
         setPollAttempts(0);
-        dbg("poll:manual-restart", { reference });
       }
       setPolling(true);
       try {
-        dbg("poll:request", { reference, attempt: attemptsRef.current + 1 });
         const data = await ticketService.getPaymentStatus(reference);
         setPaymentStatus(data);
         setPollError(null);
         const normalized = String(data.status ?? "").toUpperCase();
-        dbg("poll:tick", { reference, attempt: attemptsRef.current + 1, status: normalized, ticketId: data.ticketId ?? null });
 
         const terminal = normalized === "PAID" || normalized === "REJECTED" || normalized === "FAILED";
         if (terminal) {
           clearTimer();
           setPollStopped(true);
           stoppedRef.current = true;
-          dbg("poll:terminal", { reference, status: normalized });
           return;
         }
 
@@ -321,7 +284,6 @@ export default function TicketPurchaseCheckoutPage() {
           clearTimer();
           setPollStopped(true);
           stoppedRef.current = true;
-          dbg("poll:max-attempts", { reference, attempts: attemptsRef.current, status: normalized });
           return;
         }
 
@@ -332,14 +294,12 @@ export default function TicketPurchaseCheckoutPage() {
       } catch (err: any) {
         const message = err?.message || "No fue posible consultar el estado del pago.";
         setPollError(message);
-        dbg("poll:error", { reference, attempt: attemptsRef.current + 1, message });
         attemptsRef.current += 1;
         setPollAttempts(attemptsRef.current);
         if (attemptsRef.current >= MAX_ATTEMPTS) {
           clearTimer();
           setPollStopped(true);
           stoppedRef.current = true;
-          dbg("poll:max-attempts-error", { reference, attempts: attemptsRef.current });
           return;
         }
         clearTimer();
@@ -359,7 +319,6 @@ export default function TicketPurchaseCheckoutPage() {
     attemptsRef.current = 0;
     setPollAttempts(0);
     setPollStopped(false);
-    dbg("poll:start", { reference: paymentReference });
     void fetchStatus(paymentReference, false);
     return () => {
       stoppedRef.current = true;
@@ -368,6 +327,10 @@ export default function TicketPurchaseCheckoutPage() {
   }, [paymentReference, fetchStatus]);
 
   const handleSubmit = async () => {
+    if (purchaseInFlightRef.current || submitting || hasStartedPayment) {
+      return;
+    }
+
     setSubmitError(null);
     setPollError(null);
     if (!fan) {
@@ -394,20 +357,13 @@ export default function TicketPurchaseCheckoutPage() {
       fanPaymentMethodId: selectedMethod.id,
     };
 
+    purchaseInFlightRef.current = true;
     setSubmitting(true);
-    dbg("purchase:before-post", { endpoint: "/tickets", payload });
     try {
       const result = await ticketService.create(payload);
       const gateway = result.payment?.gateway ?? "";
       const checkout = result.payment?.raw?.checkout;
       const reference = String(checkout?.invoice ?? result.payment?.reference ?? "");
-      dbg("purchase:after-post", {
-        reference,
-        gateway,
-        hasCheckout: Boolean(checkout),
-        ticketId: result.ticket?.id ?? null,
-        paymentStatus: result.payment?.status ?? null,
-      });
 
       if (!reference) {
         setSubmitError("La compra fue creada pero no se recibió una referencia de pago.");
@@ -423,8 +379,9 @@ export default function TicketPurchaseCheckoutPage() {
         if (!checkout || typeof checkout !== "object" || !checkout.key) {
           const msg = `La respuesta no trae payment.raw.checkout (gateway=${gateway || "n/a"}, reference=${reference || "n/a"}).`;
           setSubmitError(msg);
-          dbg("checkout:invalid-response", { gateway, reference, hasCheckout: Boolean(checkout), hasKey: Boolean((checkout as any)?.key) });
+        } else if (checkoutOpenedForRef.current === reference) {
         } else {
+          checkoutOpenedForRef.current = reference;
           try {
             openEpaycoCheckout(checkout);
           } catch (openErr: any) {
@@ -439,23 +396,16 @@ export default function TicketPurchaseCheckoutPage() {
             } else {
               setSubmitError(`(c) Error al abrir checkout: ${openErr?.message || "No se pudo abrir el checkout de ePayco."}`);
             }
-            dbg("checkout:open-error", {
-              kind: openErr?.kind ?? "UNKNOWN",
-              reference,
-              message: openErr?.message ?? String(openErr),
-            });
           }
         }
       } else {
-        dbg("checkout:skipped-non-epayco", { gateway, reference });
       }
     } catch (err: any) {
       const message = err?.message || "No fue posible iniciar la compra.";
       setSubmitError(message);
-      dbg("purchase:post-error", { message });
     } finally {
+      purchaseInFlightRef.current = false;
       setSubmitting(false);
-      dbg("purchase:submit-finished", { reference: sessionStorage.getItem("pendingPaymentReference") || null });
     }
   };
 
@@ -648,3 +598,6 @@ export default function TicketPurchaseCheckoutPage() {
     </div>
   );
 }
+
+
+
