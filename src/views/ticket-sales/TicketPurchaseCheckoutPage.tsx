@@ -8,7 +8,7 @@ import { SeatingZone } from "../../models/SeatingZone";
 import { Fan } from "../../models/Fan";
 import { FanPaymentMethod } from "../../models/FanPaymentMethod";
 import { PaymentMethod, PaymentMethodType } from "../../models/PaymentMethod";
-import { PaymentStatusResponse } from "../../models/Ticket";
+import { EpaycoCheckoutConfig, PaymentStatusResponse } from "../../models/Ticket";
 import { serviceContainer } from "../../services/serviceContainer";
 import Alert from "../../components/common/Alert";
 import Loader from "../../components/common/Loader";
@@ -60,6 +60,17 @@ function statusLabel(status?: string): string {
   }
 }
 
+function readStoredCheckout(): EpaycoCheckoutConfig | null {
+  const raw = sessionStorage.getItem("pendingPaymentCheckout");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as EpaycoCheckoutConfig) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function TicketPurchaseCheckoutPage() {
   const { matchId } = useParams();
   const navigate = useNavigate();
@@ -77,6 +88,7 @@ export default function TicketPurchaseCheckoutPage() {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [openingCheckout, setOpeningCheckout] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -92,7 +104,9 @@ export default function TicketPurchaseCheckoutPage() {
   const [selectedZoneId, setSelectedZoneId] = useState<string>("");
   const [selectedMethodId, setSelectedMethodId] = useState<string>("");
 
-  const [paymentReference, setPaymentReference] = useState<string>("");
+  const [paymentReference, setPaymentReference] = useState<string>(() => sessionStorage.getItem("pendingPaymentReference") || "");
+  const [pendingGateway, setPendingGateway] = useState<string>(() => sessionStorage.getItem("pendingPaymentGateway") || "");
+  const [pendingCheckout, setPendingCheckout] = useState<EpaycoCheckoutConfig | null>(() => readStoredCheckout());
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatusResponse | null>(null);
   const [polling, setPolling] = useState<boolean>(false);
   const [pollError, setPollError] = useState<string | null>(null);
@@ -103,7 +117,6 @@ export default function TicketPurchaseCheckoutPage() {
   const timerRef = useRef<number | null>(null);
   const stoppedRef = useRef(false);
   const purchaseInFlightRef = useRef(false);
-  const checkoutOpenedForRef = useRef<string | null>(null);
 
   const teamsById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const catalogById = useMemo(() => new Map(catalog.map((m) => [m.id, m.type])), [catalog]);
@@ -134,10 +147,12 @@ export default function TicketPurchaseCheckoutPage() {
     sessionStorage.removeItem("pendingPaymentReference");
     sessionStorage.removeItem("pendingPaymentGateway");
     sessionStorage.removeItem("pendingTicketId");
+    sessionStorage.removeItem("pendingPaymentCheckout");
     sessionStorage.removeItem("epaycoCheckoutError");
     purchaseInFlightRef.current = false;
-    checkoutOpenedForRef.current = null;
     setPaymentReference("");
+    setPendingGateway("");
+    setPendingCheckout(null);
     setPaymentStatus(null);
     setPolling(false);
     setPollError(null);
@@ -246,6 +261,7 @@ export default function TicketPurchaseCheckoutPage() {
   const hasStartedPayment = Boolean(paymentReference);
   const canSubmit =
     !submitting &&
+    !openingCheckout &&
     !hasStartedPayment &&
     !fanMissing &&
     Boolean(fan) &&
@@ -326,6 +342,36 @@ export default function TicketPurchaseCheckoutPage() {
     };
   }, [paymentReference, fetchStatus]);
 
+  const openPendingCheckout = useCallback(async (checkout: EpaycoCheckoutConfig, reference?: string) => {
+    setSubmitError(null);
+    setOpeningCheckout(true);
+    try {
+      await openEpaycoCheckout(checkout, reference);
+    } catch (openErr: any) {
+      if (openErr instanceof EpaycoOpenError && openErr.kind === "SCRIPT_NOT_LOADED") {
+        setSubmitError(
+          "No se pudo cargar el checkout de ePayco. Verifica tu conexión y que no haya un bloqueador de anuncios o una política CSP impidiendo https://checkout.epayco.co/checkout.js. Puedes reintentar abrir el pago sin crear una nueva compra.",
+        );
+      } else {
+        setSubmitError(
+          openErr?.message || "No se pudo abrir el checkout de ePayco. Puedes reintentar abrir el pago sin crear una nueva compra.",
+        );
+      }
+    } finally {
+      setOpeningCheckout(false);
+    }
+  }, []);
+
+  const handleRetryOpenCheckout = async () => {
+    const checkout = pendingCheckout ?? readStoredCheckout();
+    const reference = paymentReference || sessionStorage.getItem("pendingPaymentReference") || undefined;
+    if (!checkout) {
+      setSubmitError("No hay un checkout pendiente para reabrir. Si ya iniciaste la compra, consulta el estado del pago.");
+      return;
+    }
+    await openPendingCheckout(checkout, reference);
+  };
+
   const handleSubmit = async () => {
     if (purchaseInFlightRef.current || submitting || hasStartedPayment) {
       return;
@@ -373,36 +419,37 @@ export default function TicketPurchaseCheckoutPage() {
       sessionStorage.setItem("pendingPaymentReference", reference);
       sessionStorage.setItem("pendingPaymentGateway", String(gateway));
       sessionStorage.setItem("pendingTicketId", String(result.ticket?.id ?? ""));
+      if (checkout && typeof checkout === "object") {
+        sessionStorage.setItem("pendingPaymentCheckout", JSON.stringify(checkout));
+        setPendingCheckout(checkout as EpaycoCheckoutConfig);
+      }
+      setPendingGateway(String(gateway));
       setPaymentReference(reference);
 
-      if (String(gateway ?? "").toUpperCase() === "EPAYCO") {
+      if (isEpaycoGateway(gateway)) {
         if (!checkout || typeof checkout !== "object" || !checkout.key) {
-          const msg = `La respuesta no trae payment.raw.checkout (gateway=${gateway || "n/a"}, reference=${reference || "n/a"}).`;
-          setSubmitError(msg);
-        } else if (checkoutOpenedForRef.current === reference) {
+          setSubmitError("La respuesta no trae la configuración de ePayco (payment.raw.checkout). Puedes volver a consultar el estado cuando el pago esté disponible.");
         } else {
-          checkoutOpenedForRef.current = reference;
-          try {
-            openEpaycoCheckout(checkout);
-          } catch (openErr: any) {
-            if (openErr instanceof EpaycoOpenError) {
-              if (openErr.kind === "SCRIPT_NOT_LOADED") {
-                setSubmitError(`(a) Script no cargado: ${openErr.message}`);
-              } else if (openErr.kind === "CHECKOUT_REJECTED") {
-                setSubmitError(`(b) ePayco rechazo create/transaction (403): ${openErr.message}`);
-              } else {
-                setSubmitError(`(c) Error al abrir checkout: ${openErr.message || "No se pudo abrir el checkout de ePayco."}`);
-              }
-            } else {
-              setSubmitError(`(c) Error al abrir checkout: ${openErr?.message || "No se pudo abrir el checkout de ePayco."}`);
-            }
-          }
+          console.info("[ticket-purchase] POST /tickets response (before open)", {
+            reference,
+            ticketId: result.ticket?.id ?? null,
+            gateway,
+            hasCheckout: Boolean(checkout),
+            checkoutKeyPresent: String((checkout as EpaycoCheckoutConfig).key ?? "").trim().length > 0,
+            checkoutAmount: (checkout as EpaycoCheckoutConfig).amount ?? null,
+            checkoutAmountIsNumber:
+              typeof (checkout as EpaycoCheckoutConfig).amount === "number" &&
+              Number.isFinite((checkout as EpaycoCheckoutConfig).amount as number),
+            checkoutInvoice: (checkout as EpaycoCheckoutConfig).invoice ?? null,
+            invoiceMatchesReference: String((checkout as EpaycoCheckoutConfig).invoice ?? "") === reference,
+            checkoutResponse: (checkout as EpaycoCheckoutConfig).response ?? null,
+            checkoutConfirmation: (checkout as EpaycoCheckoutConfig).confirmation ?? null,
+          });
+          await openPendingCheckout(checkout as EpaycoCheckoutConfig, reference);
         }
-      } else {
       }
     } catch (err: any) {
-      const message = err?.message || "No fue posible iniciar la compra.";
-      setSubmitError(message);
+      setSubmitError(err?.message || "No fue posible iniciar la compra.");
     } finally {
       purchaseInFlightRef.current = false;
       setSubmitting(false);
@@ -413,6 +460,7 @@ export default function TicketPurchaseCheckoutPage() {
   const isPending = paymentStatusValue === "PENDING";
   const isPaid = paymentStatusValue === "PAID";
   const isRejected = paymentStatusValue === "REJECTED" || paymentStatusValue === "FAILED";
+  const canRetryOpenCheckout = hasStartedPayment && isEpaycoGateway(pendingGateway) && !isPaid && Boolean(pendingCheckout ?? readStoredCheckout());
 
   if (loading) {
     return (
@@ -464,10 +512,15 @@ export default function TicketPurchaseCheckoutPage() {
             {isPaid ? <Alert type="success" message="Pago aprobado. Tu boleto fue confirmado." /> : null}
             {isRejected ? <Alert type="danger" message={paymentStatusValue === "REJECTED" ? "El pago fue rechazado. Puedes intentarlo de nuevo." : "El pago falló. Puedes intentarlo de nuevo."} /> : null}
             <div className="d-flex gap-2 flex-wrap">
+              {canRetryOpenCheckout ? (
+                <button type="button" className="btn btn-sports-primary btn-sm" onClick={() => void handleRetryOpenCheckout()} disabled={openingCheckout || polling}>
+                  {openingCheckout ? "Abriendo ePayco..." : "Reintentar abrir pago"}
+                </button>
+              ) : null}
               <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => void fetchStatus(paymentReference, true)} disabled={polling}>
                 {polling ? "Consultando..." : "Volver a consultar"}
               </button>
-              <button type="button" className="btn btn-outline-secondary btn-sm" onClick={resetPaymentState} disabled={polling}>
+              <button type="button" className="btn btn-outline-secondary btn-sm" onClick={resetPaymentState} disabled={polling || openingCheckout}>
                 Nueva compra
               </button>
               <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => navigate("/my-tickets")}>
@@ -522,7 +575,7 @@ export default function TicketPurchaseCheckoutPage() {
                   <div className="d-flex flex-column gap-2">
                     {zones.map((zone) => (
                       <label key={zone.id} className="border rounded p-3 d-flex gap-3 align-items-start" style={{ cursor: "pointer" }}>
-                        <input type="radio" name="seatingZone" className="form-check-input mt-1" checked={selectedZoneId === String(zone.id)} onChange={() => setSelectedZoneId(String(zone.id))} disabled={submitting || hasStartedPayment} />
+                        <input type="radio" name="seatingZone" className="form-check-input mt-1" checked={selectedZoneId === String(zone.id)} onChange={() => setSelectedZoneId(String(zone.id))} disabled={submitting || openingCheckout} />
                         <div className="flex-grow-1">
                           <div className="d-flex justify-content-between gap-2 flex-wrap">
                             <span className="fw-semibold">{zone.name}</span>
@@ -555,7 +608,7 @@ export default function TicketPurchaseCheckoutPage() {
                   <div className="d-flex flex-column gap-2">
                     {cardMethods.map((method) => (
                       <label key={method.id} className="border rounded p-3 d-flex gap-3 align-items-start" style={{ cursor: "pointer" }}>
-                        <input type="radio" name="fanPaymentMethod" className="form-check-input mt-1" checked={selectedMethodId === String(method.id)} onChange={() => setSelectedMethodId(String(method.id))} disabled={submitting || hasStartedPayment} />
+                        <input type="radio" name="fanPaymentMethod" className="form-check-input mt-1" checked={selectedMethodId === String(method.id)} onChange={() => setSelectedMethodId(String(method.id))} disabled={submitting || openingCheckout} />
                         <div>
                           <div className="fw-semibold">{method.alias}</div>
                           <div className="small text-body-secondary">CARD · {maskReference(method.reference)}</div>
@@ -583,11 +636,28 @@ export default function TicketPurchaseCheckoutPage() {
                   <Alert type="info" message="El pago con tarjeta se realiza de forma segura en ePayco. No ingreses datos de tarjeta aquí." />
                 </div>
                 <div className="d-flex gap-2 justify-content-end flex-wrap">
-                  <button type="button" className="btn btn-outline-secondary" onClick={() => navigate("/ticket-purchase")} disabled={submitting}>
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => navigate("/ticket-purchase")} disabled={submitting || openingCheckout}>
                     Cancelar/Volver
                   </button>
-                  <button type="button" className="btn btn-sports-primary" onClick={() => void handleSubmit()} disabled={!canSubmit}>
-                    {submitting ? "Procesando..." : hasStartedPayment ? "Compra iniciada" : "Realizar compra"}
+                  <button
+                    type="button"
+                    className="btn btn-sports-primary"
+                    onClick={() => {
+                      if (hasStartedPayment) {
+                        void handleRetryOpenCheckout();
+                        return;
+                      }
+                      void handleSubmit();
+                    }}
+                    disabled={hasStartedPayment ? !canRetryOpenCheckout || openingCheckout || polling : !canSubmit}
+                  >
+                    {submitting
+                      ? "Procesando..."
+                      : openingCheckout
+                        ? "Abriendo ePayco..."
+                        : hasStartedPayment
+                          ? (canRetryOpenCheckout ? "Reintentar abrir pago" : "Compra iniciada")
+                          : "Realizar compra"}
                   </button>
                 </div>
               </div>
@@ -598,6 +668,3 @@ export default function TicketPurchaseCheckoutPage() {
     </div>
   );
 }
-
-
-
