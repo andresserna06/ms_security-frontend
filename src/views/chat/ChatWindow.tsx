@@ -4,9 +4,9 @@ import { ChatMessage } from "../../models/ChatMessage";
 import { Conversation } from "../../models/Conversation";
 import Loader from "../../components/common/Loader";
 import GenericButton from "../../components/common/GenericButton";
+import ChatAvatar from "./ChatAvatar";
 import {
   formatMessageTime,
-  participantInitials,
   participantName,
   PROFILE_LABELS,
 } from "./chatFormat";
@@ -68,11 +68,7 @@ export default function ChatWindow({
   return (
     <div className="d-flex flex-column h-100">
       <div className="d-flex align-items-center gap-2 border-bottom pb-2 mb-2">
-        <span
-          className="jpa-chat-avatar rounded-circle d-flex align-items-center justify-content-center"
-        >
-          {participantInitials(participant)}
-        </span>
+        <ChatAvatar participant={participant} />
         <div className="flex-grow-1">
           <div className="fw-semibold">{participantName(participant)}</div>
           <small className="text-body-secondary">{participant.email ?? ""}</small>

@@ -18,6 +18,12 @@ $jpa-green-light: #eef6e6;
     color: #ffffff;
   }
 
+  .jpa-chat-avatar-photo {
+    object-fit: cover;
+    background: #ffffff;
+    border: 2px solid $jpa-green;
+  }
+
   .form-control:focus {
     border-color: $jpa-green;
     box-shadow: 0 0 0 0.2rem rgba(112, 176, 56, 0.25);

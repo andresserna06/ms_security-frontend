@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { CBadge } from "@coreui/react";
 import { Conversation } from "../../models/Conversation";
+import ChatAvatar from "./ChatAvatar";
 import {
   formatMessageTime,
-  participantInitials,
   participantName,
   PROFILE_LABELS,
 } from "./chatFormat";
@@ -68,11 +68,7 @@ export default function ConversationList({
                 }`}
                 onClick={() => onSelect(conversation)}
               >
-                <span
-                  className="jpa-chat-avatar rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                >
-                  {participantInitials(participant)}
-                </span>
+                <ChatAvatar participant={participant} />
                 <span className="flex-grow-1 text-start" style={{ minWidth: 0 }}>
                   <span className="d-flex justify-content-between">
                     <strong className="text-truncate">{participantName(participant)}</strong>

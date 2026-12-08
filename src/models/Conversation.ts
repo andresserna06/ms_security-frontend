@@ -3,11 +3,13 @@ import { ChatMessage } from "./ChatMessage";
 export type ChatProfile = "FAN" | "PLAYER";
 
 // El otro participante de la conversación (nunca el usuario actual).
-// name y email llegan en null si ms_security no respondió.
+// name, email y photo llegan en null si ms_security no respondió;
+// photo también es null si el usuario no tiene foto de perfil.
 export interface ConversationParticipant {
   userId: number;
   name: string | null;
   email: string | null;
+  photo: string | null;
   profiles: ChatProfile[];
 }
 
