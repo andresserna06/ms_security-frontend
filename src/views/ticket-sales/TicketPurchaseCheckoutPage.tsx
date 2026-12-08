@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CBadge } from "@coreui/react";
 import { Match, MATCH_STATUS_COLORS, MATCH_STATUS_LABELS } from "../../models/Match";
@@ -8,11 +8,11 @@ import { SeatingZone } from "../../models/SeatingZone";
 import { Fan } from "../../models/Fan";
 import { FanPaymentMethod } from "../../models/FanPaymentMethod";
 import { PaymentMethod, PaymentMethodType } from "../../models/PaymentMethod";
-import { EpaycoCheckoutConfig, PaymentStatusResponse } from "../../models/Ticket";
+import { PaymentStatusResponse } from "../../models/Ticket";
 import { serviceContainer } from "../../services/serviceContainer";
 import Alert from "../../components/common/Alert";
 import Loader from "../../components/common/Loader";
-import { EpaycoOpenError, isEpaycoGateway, openEpaycoCheckout } from "./epaycoCheckout";
+import { EpaycoOpenError, isEpaycoGateway, openEpaycoCheckoutUrl } from "./epaycoCheckout";
 
 const POLL_INTERVAL_MS = 4000;
 const MAX_ATTEMPTS = 20;
@@ -60,15 +60,8 @@ function statusLabel(status?: string): string {
   }
 }
 
-function readStoredCheckout(): EpaycoCheckoutConfig | null {
-  const raw = sessionStorage.getItem("pendingPaymentCheckout");
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as EpaycoCheckoutConfig) : null;
-  } catch {
-    return null;
-  }
+function readStoredCheckoutUrl(): string {
+  return (sessionStorage.getItem("pendingPaymentCheckoutUrl") || "").trim();
 }
 
 export default function TicketPurchaseCheckoutPage() {
@@ -106,7 +99,7 @@ export default function TicketPurchaseCheckoutPage() {
 
   const [paymentReference, setPaymentReference] = useState<string>(() => sessionStorage.getItem("pendingPaymentReference") || "");
   const [pendingGateway, setPendingGateway] = useState<string>(() => sessionStorage.getItem("pendingPaymentGateway") || "");
-  const [pendingCheckout, setPendingCheckout] = useState<EpaycoCheckoutConfig | null>(() => readStoredCheckout());
+  const [pendingCheckoutUrl, setPendingCheckoutUrl] = useState<string>(() => readStoredCheckoutUrl());
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatusResponse | null>(null);
   const [polling, setPolling] = useState<boolean>(false);
   const [pollError, setPollError] = useState<string | null>(null);
@@ -117,6 +110,7 @@ export default function TicketPurchaseCheckoutPage() {
   const timerRef = useRef<number | null>(null);
   const stoppedRef = useRef(false);
   const purchaseInFlightRef = useRef(false);
+  const openCheckoutInFlightRef = useRef(false);
 
   const catalogById = useMemo(() => new Map(catalog.map((m) => [m.id, m.type])), [catalog]);
 
@@ -147,11 +141,13 @@ export default function TicketPurchaseCheckoutPage() {
     sessionStorage.removeItem("pendingPaymentGateway");
     sessionStorage.removeItem("pendingTicketId");
     sessionStorage.removeItem("pendingPaymentCheckout");
+    sessionStorage.removeItem("pendingPaymentCheckoutUrl");
     sessionStorage.removeItem("epaycoCheckoutError");
     purchaseInFlightRef.current = false;
+    openCheckoutInFlightRef.current = false;
     setPaymentReference("");
     setPendingGateway("");
-    setPendingCheckout(null);
+    setPendingCheckoutUrl("");
     setPaymentStatus(null);
     setPolling(false);
     setPollError(null);
@@ -199,7 +195,7 @@ export default function TicketPurchaseCheckoutPage() {
       setMatch(found);
 
       if (!found) {
-        setError("No se encontró el partido seleccionado.");
+        setError("No se encontr� el partido seleccionado.");
         setLoading(false);
         return;
       }
@@ -243,7 +239,7 @@ export default function TicketPurchaseCheckoutPage() {
 
       await Promise.all(promises);
     } catch (err: any) {
-      setError(err?.message || "No fue posible cargar la información de compra.");
+      setError(err?.message || "No fue posible cargar la informaci�n de compra.");
     } finally {
       setLoading(false);
     }
@@ -350,34 +346,31 @@ export default function TicketPurchaseCheckoutPage() {
     };
   }, [paymentReference, fetchStatus]);
 
-  const openPendingCheckout = useCallback(async (checkout: EpaycoCheckoutConfig, reference?: string) => {
+  const openPendingCheckout = useCallback(async (checkoutUrl: string, reference?: string) => {
+    if (openCheckoutInFlightRef.current) return;
+    openCheckoutInFlightRef.current = true;
     setSubmitError(null);
     setOpeningCheckout(true);
     try {
-      await openEpaycoCheckout(checkout, reference);
+      openEpaycoCheckoutUrl(checkoutUrl, reference);
     } catch (openErr: any) {
-      if (openErr instanceof EpaycoOpenError && openErr.kind === "SCRIPT_NOT_LOADED") {
-        setSubmitError(
-          "No se pudo cargar el checkout de ePayco. Verifica tu conexión y que no haya un bloqueador de anuncios o una política CSP impidiendo https://checkout.epayco.co/checkout.js. Puedes reintentar abrir el pago sin crear una nueva compra.",
-        );
-      } else {
-        setSubmitError(
-          openErr?.message || "No se pudo abrir el checkout de ePayco. Puedes reintentar abrir el pago sin crear una nueva compra.",
-        );
-      }
+      setSubmitError(
+        openErr?.message || "No se pudo abrir el checkout de ePayco. Puedes reintentar abrir el pago sin crear una nueva compra.",
+      );
     } finally {
+      openCheckoutInFlightRef.current = false;
       setOpeningCheckout(false);
     }
   }, []);
 
   const handleRetryOpenCheckout = async () => {
-    const checkout = pendingCheckout ?? readStoredCheckout();
+    const checkoutUrl = pendingCheckoutUrl || readStoredCheckoutUrl();
     const reference = paymentReference || sessionStorage.getItem("pendingPaymentReference") || undefined;
-    if (!checkout) {
+    if (!checkoutUrl) {
       setSubmitError("No hay un checkout pendiente para reabrir. Si ya iniciaste la compra, consulta el estado del pago.");
       return;
     }
-    await openPendingCheckout(checkout, reference);
+    await openPendingCheckout(checkoutUrl, reference);
   };
 
   const handleSubmit = async () => {
@@ -392,7 +385,7 @@ export default function TicketPurchaseCheckoutPage() {
       return;
     }
     if (!match || !matchValidForSale) {
-      setSubmitError("El partido no está disponible para venta.");
+      setSubmitError("El partido no est� disponible para venta.");
       return;
     }
     if (!selectedZone) {
@@ -400,7 +393,7 @@ export default function TicketPurchaseCheckoutPage() {
       return;
     }
     if (!selectedMethod) {
-      setSubmitError("Debes seleccionar un método de pago CARD activo.");
+      setSubmitError("Debes seleccionar un m�todo de pago CARD activo.");
       return;
     }
 
@@ -416,44 +409,39 @@ export default function TicketPurchaseCheckoutPage() {
     try {
       const result = await ticketService.create(payload);
       const gateway = result.payment?.gateway ?? "";
-      const checkout = result.payment?.raw?.checkout;
-      const reference = String(checkout?.invoice ?? result.payment?.reference ?? "");
+      const checkoutUrl = String(result.payment?.checkoutUrl ?? "").trim();
+      const reference = String(result.payment?.reference ?? result.ticket?.paymentReference ?? "").trim();
 
       if (!reference) {
-        setSubmitError("La compra fue creada pero no se recibió una referencia de pago.");
+        setSubmitError("La compra fue creada pero no se recibi� una referencia de pago.");
         return;
       }
 
       sessionStorage.setItem("pendingPaymentReference", reference);
       sessionStorage.setItem("pendingPaymentGateway", String(gateway));
       sessionStorage.setItem("pendingTicketId", String(result.ticket?.id ?? ""));
-      if (checkout && typeof checkout === "object") {
-        sessionStorage.setItem("pendingPaymentCheckout", JSON.stringify(checkout));
-        setPendingCheckout(checkout as EpaycoCheckoutConfig);
+      sessionStorage.removeItem("pendingPaymentCheckout");
+      if (checkoutUrl) {
+        sessionStorage.setItem("pendingPaymentCheckoutUrl", checkoutUrl);
+        setPendingCheckoutUrl(checkoutUrl);
+      } else {
+        sessionStorage.removeItem("pendingPaymentCheckoutUrl");
+        setPendingCheckoutUrl("");
       }
       setPendingGateway(String(gateway));
       setPaymentReference(reference);
 
       if (isEpaycoGateway(gateway)) {
-        if (!checkout || typeof checkout !== "object" || !checkout.key) {
-          setSubmitError("La respuesta no trae la configuración de ePayco (payment.raw.checkout). Puedes volver a consultar el estado cuando el pago esté disponible.");
+        if (!checkoutUrl) {
+          setSubmitError("La respuesta no trae la URL del checkout de ePayco (payment.checkoutUrl). Puedes volver a consultar el estado cuando el pago est� disponible.");
         } else {
           console.info("[ticket-purchase] POST /tickets response (before open)", {
             reference,
             ticketId: result.ticket?.id ?? null,
             gateway,
-            hasCheckout: Boolean(checkout),
-            checkoutKeyPresent: String((checkout as EpaycoCheckoutConfig).key ?? "").trim().length > 0,
-            checkoutAmount: (checkout as EpaycoCheckoutConfig).amount ?? null,
-            checkoutAmountIsNumber:
-              typeof (checkout as EpaycoCheckoutConfig).amount === "number" &&
-              Number.isFinite((checkout as EpaycoCheckoutConfig).amount as number),
-            checkoutInvoice: (checkout as EpaycoCheckoutConfig).invoice ?? null,
-            invoiceMatchesReference: String((checkout as EpaycoCheckoutConfig).invoice ?? "") === reference,
-            checkoutResponse: (checkout as EpaycoCheckoutConfig).response ?? null,
-            checkoutConfirmation: (checkout as EpaycoCheckoutConfig).confirmation ?? null,
+            checkoutUrl,
           });
-          await openPendingCheckout(checkout as EpaycoCheckoutConfig, reference);
+          await openPendingCheckout(checkoutUrl, reference);
         }
       }
     } catch (err: any) {
@@ -468,12 +456,12 @@ export default function TicketPurchaseCheckoutPage() {
   const isPending = paymentStatusValue === "PENDING";
   const isPaid = paymentStatusValue === "PAID";
   const isRejected = paymentStatusValue === "REJECTED" || paymentStatusValue === "FAILED";
-  const canRetryOpenCheckout = hasStartedPayment && isEpaycoGateway(pendingGateway) && !isPaid && Boolean(pendingCheckout ?? readStoredCheckout());
+  const canRetryOpenCheckout = hasStartedPayment && isEpaycoGateway(pendingGateway) && !isPaid && Boolean(pendingCheckoutUrl || readStoredCheckoutUrl());
 
   if (loading) {
     return (
       <div className="container-fluid mt-3">
-        <Loader text="Cargando información de compra..." />
+        <Loader text="Cargando informaci�n de compra..." />
       </div>
     );
   }
@@ -512,13 +500,13 @@ export default function TicketPurchaseCheckoutPage() {
                 type="info"
                 message={
                   pollStopped && pollAttempts >= MAX_ATTEMPTS
-                    ? "La confirmación está tardando más de lo esperado. El pago puede seguir en proceso. Puedes volver a consultar en unos momentos."
-                    : "Compra creada (PENDING). Completa el pago en la ventana de ePayco. Esta pantalla consulta el estado automáticamente."
+                    ? "La confirmaci�n est� tardando m�s de lo esperado. El pago puede seguir en proceso. Puedes volver a consultar en unos momentos."
+                    : "Compra creada (PENDING). Completa el pago en la ventana de ePayco. Esta pantalla consulta el estado autom�ticamente."
                 }
               />
             ) : null}
             {isPaid ? <Alert type="success" message="Pago aprobado. Tu boleto fue confirmado." /> : null}
-            {isRejected ? <Alert type="danger" message={paymentStatusValue === "REJECTED" ? "El pago fue rechazado. Puedes intentarlo de nuevo." : "El pago falló. Puedes intentarlo de nuevo."} /> : null}
+            {isRejected ? <Alert type="danger" message={paymentStatusValue === "REJECTED" ? "El pago fue rechazado. Puedes intentarlo de nuevo." : "El pago fall�. Puedes intentarlo de nuevo."} /> : null}
             <div className="d-flex gap-2 flex-wrap">
               {canRetryOpenCheckout ? (
                 <button type="button" className="btn btn-sports-primary btn-sm" onClick={() => void handleRetryOpenCheckout()} disabled={openingCheckout || polling}>
@@ -565,7 +553,7 @@ export default function TicketPurchaseCheckoutPage() {
                 </div>
                 {!matchValidForSale ? (
                   <div className="mt-3">
-                    <Alert type="warning" message="Este partido no está disponible para compra (debe estar programado, con venta habilitada y escenario asignado)." />
+                    <Alert type="warning" message="Este partido no est� disponible para compra (debe estar programado, con venta habilitada y escenario asignado)." />
                   </div>
                 ) : null}
               </div>
@@ -600,14 +588,14 @@ export default function TicketPurchaseCheckoutPage() {
 
           <div className="col-12 col-lg-6">
             <div className="card shadow-sm h-100">
-              <div className="card-header fw-semibold">Método de pago (tarjeta guardada)</div>
+              <div className="card-header fw-semibold">M�todo de pago (tarjeta guardada)</div>
               <div className="card-body">
                 {cardMethods.length === 0 ? (
                   <div className="d-flex flex-column gap-2">
-                    <Alert type="warning" message="No tienes métodos de pago CARD activos. Registra uno para continuar." />
+                    <Alert type="warning" message="No tienes m�todos de pago CARD activos. Registra uno para continuar." />
                     <div>
                       <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => navigate("/fan-payment-methods")}>
-                        Registrar método de pago
+                        Registrar m�todo de pago
                       </button>
                     </div>
                   </div>
@@ -618,7 +606,7 @@ export default function TicketPurchaseCheckoutPage() {
                         <input type="radio" name="fanPaymentMethod" className="form-check-input mt-1" checked={selectedMethodId === String(method.id)} onChange={() => setSelectedMethodId(String(method.id))} disabled={submitting || openingCheckout} />
                         <div>
                           <div className="fw-semibold">{method.alias}</div>
-                          <div className="small text-body-secondary">CARD · {maskReference(method.reference)}</div>
+                          <div className="small text-body-secondary">CARD � {maskReference(method.reference)}</div>
                         </div>
                       </label>
                     ))}
@@ -636,11 +624,11 @@ export default function TicketPurchaseCheckoutPage() {
                   <div className="col-md-6"><div className="text-body-secondary">Aficionado</div><div className="fw-semibold">{fan ? (authService.getUserName()?.trim() || "Aficionado") : "No identificado"}</div></div>
                   <div className="col-md-6"><div className="text-body-secondary">Partido</div><div className="fw-semibold">{teamName(match.homeTeamId)} vs {teamName(match.awayTeamId)}</div></div>
                   <div className="col-md-6"><div className="text-body-secondary">Localidad</div><div className="fw-semibold">{selectedZone ? selectedZone.name : "Sin seleccionar"}</div></div>
-                  <div className="col-md-6"><div className="text-body-secondary">Método de pago</div><div className="fw-semibold">{selectedMethod ? `${selectedMethod.alias} (CARD ${maskReference(selectedMethod.reference)})` : "Sin seleccionar"}</div></div>
+                  <div className="col-md-6"><div className="text-body-secondary">M�todo de pago</div><div className="fw-semibold">{selectedMethod ? `${selectedMethod.alias} (CARD ${maskReference(selectedMethod.reference)})` : "Sin seleccionar"}</div></div>
                   <div className="col-md-6"><div className="text-body-secondary">Total (referencial)</div><div className="fw-bold fs-6">{selectedZone ? formatMoney(selectedZone.price) : "-"}</div></div>
                 </div>
                 <div className="mt-3">
-                  <Alert type="info" message="El pago con tarjeta se realiza de forma segura en ePayco. No ingreses datos de tarjeta aquí." />
+                  <Alert type="info" message="El pago con tarjeta se realiza de forma segura en ePayco. No ingreses datos de tarjeta aqu�." />
                 </div>
                 <div className="d-flex gap-2 justify-content-end flex-wrap">
                   <button type="button" className="btn btn-outline-secondary" onClick={() => navigate("/ticket-purchase")} disabled={submitting || openingCheckout}>
