@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from "react";
+﻿import React, { useCallback, useEffect, useState } from "react";
 import { CBadge } from "@coreui/react";
 import { serviceContainer } from "../../services/serviceContainer";
 import { Ticket } from "../../models/Ticket";
@@ -60,25 +60,16 @@ function statusLabel(status?: string): string {
 }
 
 export default function MyTicketsPage() {
-  const { authService, fanService, ticketService, matchService, teamService, seatingZoneService } =
-    serviceContainer;
+  const { authService, fanService, ticketService, matchService, teamService, seatingZoneService } = serviceContainer;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [fan, setFan] = useState<Fan | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [matchesById, setMatchesById] = useState<Record<number, Match>>({});
+  const [teamsById, setTeamsById] = useState<Record<number, Team>>({});
   const [zonesByVenue, setZonesByVenue] = useState<Record<number, SeatingZone[]>>({});
   const [zonesById, setZonesById] = useState<Record<number, SeatingZone>>({});
-
-  const teamsById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
-  const matchesById = useMemo(() => new Map(matches.map((m) => [m.id, m])), [matches]);
-
-  const teamName = (id: number | null | undefined) => {
-    if (id === null || id === undefined) return "Por definir";
-    return teamsById.get(id)?.name ?? `Equipo #${id}`;
-  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,37 +90,59 @@ export default function MyTicketsPage() {
         return;
       }
 
-      const [ticketsData, matchesData, teamsData] = await Promise.all([
-        ticketService.getByFan(fanData.id),
-        matchService.getAll(),
-        teamService.getAll(),
-      ]);
+      const ticketsData = await ticketService.getByFan(fanData.id);
       setTickets(ticketsData);
-      setMatches(matchesData);
-      setTeams(teamsData);
 
-      const venueIds = Array.from(
+      const matchIds = Array.from(
         new Set(
           ticketsData
-            .map((t) => matchesData.find((m) => m.id === t.matchId)?.venueId)
+            .map((t) => t.matchId)
             .filter((id): id is number => typeof id === "number" && Number.isFinite(id)),
         ),
       );
-      const zoneEntries = await Promise.all(
+
+      const matchResults = await Promise.allSettled(matchIds.map((id) => matchService.getById(id)));
+      const matchMap: Record<number, Match> = {};
+      matchResults.forEach((result, idx) => {
+        if (result.status === "fulfilled" && result.value) {
+          matchMap[matchIds[idx]] = result.value;
+        }
+      });
+      setMatchesById(matchMap);
+
+      const teamIds = Array.from(
+        new Set(
+          Object.values(matchMap)
+            .flatMap((m) => [m.homeTeamId, m.awayTeamId])
+            .filter((id): id is number => typeof id === "number" && Number.isFinite(id)),
+        ),
+      );
+      const teamResults = await Promise.allSettled(teamIds.map((id) => teamService.getById(id)));
+      const teamMap: Record<number, Team> = {};
+      teamResults.forEach((r, i) => { if (r.status === "fulfilled" && r.value) teamMap[teamIds[i]] = r.value; });
+      setTeamsById(teamMap);
+
+      const venueIds = Array.from(
+        new Set(
+          Object.values(matchMap)
+            .map((m) => m.venueId)
+            .filter((id): id is number => typeof id === "number" && Number.isFinite(id)),
+        ),
+      );
+      const zoneEntries = await Promise.allSettled(
         venueIds.map(async (venueId) => {
-          try {
-            const zones = await seatingZoneService.getByVenue(venueId, { all: true });
-            return [venueId, zones] as const;
-          } catch {
-            return [venueId, [] as SeatingZone[]] as const;
-          }
+          const zones = await seatingZoneService.getByVenue(venueId, { all: true });
+          return [venueId, zones] as const;
         }),
       );
       const map: Record<number, SeatingZone[]> = {};
       const byId: Record<number, SeatingZone> = {};
-      zoneEntries.forEach(([venueId, zones]) => {
-        map[venueId] = zones;
-        zones.forEach((z) => { byId[z.id] = z; });
+      zoneEntries.forEach((result) => {
+        if (result.status === "fulfilled") {
+          const [venueId, zones] = result.value;
+          map[venueId] = zones;
+          zones.forEach((z) => { byId[z.id] = z; });
+        }
       });
 
       const missingZoneIds = Array.from(
@@ -162,10 +175,15 @@ export default function MyTicketsPage() {
     void load();
   }, [load]);
 
+  const teamName = (id: number | null | undefined) => {
+    if (id === null || id === undefined) return "Por definir";
+    return teamsById[id]?.name ?? "Equipo";
+  };
+
   const zoneName = (ticket: Ticket): string => {
     const byId = zonesById[ticket.seatingZoneId];
     if (byId?.name) return byId.name;
-    const match = matchesById.get(ticket.matchId);
+    const match = matchesById[ticket.matchId];
     const venueId = match?.venueId;
     if (venueId) {
       const zones = zonesByVenue[venueId] ?? [];
@@ -225,7 +243,7 @@ export default function MyTicketsPage() {
                 </thead>
                 <tbody>
                   {tickets.map((ticket) => {
-                    const match = matchesById.get(ticket.matchId);
+                    const match = matchesById[ticket.matchId];
                     return (
                       <tr key={ticket.id}>
                         <td>{ticket.id}</td>

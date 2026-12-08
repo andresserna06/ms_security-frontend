@@ -34,7 +34,7 @@ function formatDateTime(value: string): string {
 
 function teamLabel(teamsById: Map<number, Team>, teamId: number | null): string {
   if (teamId === null || teamId === undefined) return "Por definir";
-  return teamsById.get(teamId)?.name ?? `Equipo #${teamId}`;
+  return teamsById.get(teamId)?.name ?? "Equipo";
 }
 
 export default function MatchesTable({
@@ -82,7 +82,7 @@ export default function MatchesTable({
       header: "Escenario",
       render: (match) => {
         if (match.venueId === null || match.venueId === undefined) return "Sin escenario";
-        return venuesById.get(match.venueId)?.name ?? `Escenario #${match.venueId}`;
+        return venuesById.get(match.venueId)?.name ?? "Escenario";
       },
     },
     {
@@ -95,7 +95,7 @@ export default function MatchesTable({
     },
     {
       header: "Fase",
-      render: (match) => phasesById.get(match.phaseId)?.name ?? `Fase #${match.phaseId}`,
+      render: (match) => phasesById.get(match.phaseId)?.name ?? "Fase",
     },
     {
       header: "Acciones",

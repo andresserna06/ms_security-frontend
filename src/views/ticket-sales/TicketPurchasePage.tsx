@@ -26,26 +26,44 @@ export default function TicketPurchasePage() {
   const { matchService, teamService, venueService } = serviceContainer;
 
   const [matches, setMatches] = useState<Match[] | null>(null);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [venues, setVenues] = useState<Venue[]>([]);
+  const [teamsById, setTeamsById] = useState<Record<number, Team>>({});
+  const [venuesById, setVenuesById] = useState<Record<number, Venue>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-
-  const teamsById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
-  const venuesById = useMemo(() => new Map(venues.map((v) => [v.id, v])), [venues]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [matchesData, teamsData, venuesData] = await Promise.all([
-        matchService.getAll({ salesEnabled: true }),
-        teamService.getAll(),
-        venueService.getAll(),
-      ]);
+      const matchesData = await matchService.getAll({ salesEnabled: true });
       setMatches(matchesData);
-      setTeams(teamsData);
-      setVenues(venuesData);
+
+      const teamIds = Array.from(
+        new Set(
+          matchesData
+            .flatMap((m) => [m.homeTeamId, m.awayTeamId])
+            .filter((id): id is number => typeof id === "number" && Number.isFinite(id)),
+        ),
+      );
+      const venueIds = Array.from(
+        new Set(
+          matchesData
+            .map((m) => m.venueId)
+            .filter((id): id is number => typeof id === "number" && Number.isFinite(id)),
+        ),
+      );
+
+      const [teamResults, venueResults] = await Promise.all([
+        Promise.allSettled(teamIds.map((id) => teamService.getById(id))),
+        Promise.allSettled(venueIds.map((id) => venueService.getById(id))),
+      ]);
+
+      const teamMap: Record<number, Team> = {};
+      teamResults.forEach((r, i) => { if (r.status === "fulfilled" && r.value) teamMap[teamIds[i]] = r.value; });
+      const venueMap: Record<number, Venue> = {};
+      venueResults.forEach((r, i) => { if (r.status === "fulfilled" && r.value) venueMap[venueIds[i]] = r.value; });
+      setTeamsById(teamMap);
+      setVenuesById(venueMap);
     } catch (err: any) {
       setMatches(null);
       setError(err?.message || "No fue posible cargar los partidos disponibles.");
@@ -60,11 +78,11 @@ export default function TicketPurchasePage() {
 
   const teamName = (id: number | null | undefined) => {
     if (id === null || id === undefined) return "Por definir";
-    return teamsById.get(id)?.name ?? `Equipo #${id}`;
+    return teamsById[id]?.name ?? "Equipo";
   };
   const venueName = (id: number | null | undefined) => {
     if (id === null || id === undefined) return "Escenario por definir";
-    return venuesById.get(id)?.name ?? `Escenario #${id}`;
+    return venuesById[id]?.name ?? "Escenario asignado";
   };
 
   if (loading) {

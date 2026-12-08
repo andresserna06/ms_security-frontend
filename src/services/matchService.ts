@@ -83,6 +83,11 @@ export class MatchService implements IMatchService {
     return Array.isArray(data) ? data.map(toMatch) : [];
   }
 
+  async getById(id: number): Promise<Match> {
+    const data = await sportsRequest<any>(`/matches/${id}`);
+    return toMatch(data);
+  }
+
   async getByPhase(phaseId: number): Promise<Match[]> {
     const data = await sportsRequest<any[]>(`/phases/${phaseId}/matches`);
     return Array.isArray(data) ? data.map(toMatch) : [];

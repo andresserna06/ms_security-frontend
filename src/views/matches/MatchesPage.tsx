@@ -100,18 +100,26 @@ export default function MatchesPage() {
     setLoadingCatalogs(true);
     setPageError(null);
     try {
-      const [tournamentsData, teamsData, phasesData, venuesData] = await Promise.all([
+      const [tournamentsRes, teamsRes, phasesRes, venuesRes] = await Promise.allSettled([
         tournamentService.getAll(),
         teamService.getAll(),
         phaseService.getAll(),
         venueService.getAll(),
       ]);
+      const tournamentsData = tournamentsRes.status === "fulfilled" && Array.isArray(tournamentsRes.value) ? tournamentsRes.value : [];
+      const teamsData = teamsRes.status === "fulfilled" && Array.isArray(teamsRes.value) ? teamsRes.value : [];
+      const phasesData = phasesRes.status === "fulfilled" && Array.isArray(phasesRes.value) ? phasesRes.value : [];
+      const venuesData = venuesRes.status === "fulfilled" && Array.isArray(venuesRes.value) ? venuesRes.value : [];
       setTournaments(tournamentsData);
       setTeams(teamsData);
       setPhases(phasesData);
       setVenues(venuesData);
+      const failed = [tournamentsRes, teamsRes, phasesRes, venuesRes].filter((r) => r.status === "rejected").length;
+      if (failed > 0) {
+        setPageError("Algunos catálogos no se pudieron cargar (permisos o conexión). Se muestran los datos disponibles.");
+      }
     } catch (err: any) {
-      setPageError(err?.message || "No fue posible cargar los catǭlogos.");
+      setPageError(err?.message || "No fue posible cargar los catálogos.");
     } finally {
       setLoadingCatalogs(false);
     }

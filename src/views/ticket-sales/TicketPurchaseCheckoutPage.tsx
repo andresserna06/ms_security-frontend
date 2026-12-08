@@ -95,7 +95,7 @@ export default function TicketPurchaseCheckoutPage() {
   const [fan, setFan] = useState<Fan | null>(null);
   const [fanResolved, setFanResolved] = useState<boolean>(false);
   const [match, setMatch] = useState<Match | null>(null);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [teamsById, setTeamsById] = useState<Record<number, Team>>({});
   const [venue, setVenue] = useState<Venue | null>(null);
   const [zones, setZones] = useState<SeatingZone[]>([]);
   const [fanMethods, setFanMethods] = useState<FanPaymentMethod[]>([]);
@@ -118,7 +118,6 @@ export default function TicketPurchaseCheckoutPage() {
   const stoppedRef = useRef(false);
   const purchaseInFlightRef = useRef(false);
 
-  const teamsById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const catalogById = useMemo(() => new Map(catalog.map((m) => [m.id, m.type])), [catalog]);
 
   const numericMatchId = Number(matchId);
@@ -182,17 +181,15 @@ export default function TicketPurchaseCheckoutPage() {
         return;
       }
 
-      const [fanData, matchesData, teamsData, catalogData] = await Promise.all([
+      const [fanData, matchesData, catalogData] = await Promise.all([
         fanService.getByUserId(userId),
         matchService.getAll({ salesEnabled: true }),
-        teamService.getAll(),
         paymentMethodService.getAll(),
       ]);
 
       setFanResolved(true);
       setFan(fanData);
-      setTeams(teamsData);
-      setCatalog(catalogData);
+      setCatalog(Array.isArray(catalogData) ? catalogData : []);
 
       let found = matchesData.find((m) => m.id === numericMatchId) ?? null;
       if (!found) {
@@ -207,14 +204,25 @@ export default function TicketPurchaseCheckoutPage() {
         return;
       }
 
+      const teamIds = [found.homeTeamId, found.awayTeamId].filter(
+        (id): id is number => typeof id === "number" && Number.isFinite(id),
+      );
+      if (teamIds.length > 0) {
+        const teamResults = await Promise.allSettled(teamIds.map((id) => teamService.getById(id)));
+        const map: Record<number, Team> = {};
+        teamResults.forEach((r, i) => { if (r.status === "fulfilled" && r.value) map[teamIds[i]] = r.value; });
+        setTeamsById(map);
+      } else {
+        setTeamsById({});
+      }
+
       const promises: Promise<void>[] = [];
       if (found.venueId !== null && found.venueId !== undefined) {
         promises.push(
-          Promise.all([
-            venueService.getById(found.venueId),
-            seatingZoneService.getByVenue(found.venueId, { active: true }),
-          ]).then(([venueData, zonesData]) => {
-            setVenue(venueData);
+          venueService.getById(found.venueId).then((v) => { setVenue(v); }).catch(() => { setVenue(null); }),
+        );
+        promises.push(
+          seatingZoneService.getByVenue(found.venueId, { active: true }).then((zonesData) => {
             setZones(zonesData);
           }),
         );
@@ -247,7 +255,7 @@ export default function TicketPurchaseCheckoutPage() {
 
   const teamName = (id: number | null | undefined) => {
     if (id === null || id === undefined) return "Por definir";
-    return teamsById.get(id)?.name ?? `Equipo #${id}`;
+    return teamsById[id]?.name ?? "Equipo";
   };
 
   const matchValidForSale =
@@ -545,7 +553,7 @@ export default function TicketPurchaseCheckoutPage() {
                     <div className="text-body-secondary">{formatDateTime(match.scheduledAt)}</div>
                     <div className="mt-1">
                       <span className="text-body-secondary">Escenario: </span>
-                      <span>{venue?.name ?? (match.venueId ? `Escenario #${match.venueId}` : "No asignado")}</span>
+                      <span>{venue?.name ?? (match.venueId ? "Escenario asignado" : "No asignado")}</span>
                     </div>
                   </div>
                   <div className="d-flex gap-2 flex-wrap">

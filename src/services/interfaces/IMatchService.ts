@@ -8,6 +8,7 @@ export interface MatchQueryFilters {
 
 export interface IMatchService {
   getAll(filters?: MatchQueryFilters): Promise<Match[]>;
+  getById(id: number): Promise<Match>;
   getByPhase(phaseId: number): Promise<Match[]>;
   create(phaseId: number, payload: MatchCreatePayload): Promise<Match>;
   update(id: number, payload: MatchUpdatePayload): Promise<Match>;
