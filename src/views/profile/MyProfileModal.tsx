@@ -65,12 +65,18 @@ export default function MyProfileModal({
       setName(currentUser.name || "");
       setPhoto(localStorage.getItem("userAvatar") || currentUser.avatar || "");
 
+      // El detalle solo aporta el nombre actualizado. Un usuario sin permiso sobre
+      // /api/users/{id}/detail conserva el nombre de la sesión y su perfil sigue cargando.
       try {
         const userDetail = await userService.getDetailWithProfile(currentUser.id);
         if (userDetail?.name) {
           setName(userDetail.name);
         }
+      } catch (err) {
+        console.warn("No se pudo leer el detalle del usuario:", err);
+      }
 
+      try {
         const profile = await profileService.getByUserId(currentUser.id);
         if (profile && profile.id) {
           setHasExistingProfile(true);
