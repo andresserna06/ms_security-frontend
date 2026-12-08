@@ -28,6 +28,7 @@ interface MatchFormModalProps {
   submitting: boolean;
   error?: string | null;
   fieldErrors?: Record<string, string>;
+  onSelectionChange?: (tournamentId?: string, phaseId?: string) => void | Promise<void>;
   onClose: () => void;
   onSubmit: (values: MatchFormValues) => Promise<void>;
 }
@@ -53,6 +54,7 @@ export default function MatchFormModal({
   submitting,
   error,
   fieldErrors = {},
+  onSelectionChange,
   onClose,
   onSubmit,
 }: MatchFormModalProps) {
@@ -120,6 +122,13 @@ export default function MatchFormModal({
     setScheduledAt(toLocalInput(match?.scheduledAt ?? ""));
     setLocalErrors({});
   }, [visible, match, phases, defaultTournamentId, defaultPhaseId]);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (tournamentId || phaseId) {
+      void onSelectionChange?.(tournamentId, phaseId);
+    }
+  }, [visible, tournamentId, phaseId, onSelectionChange]);
 
   useEffect(() => {
     if (!visible) return;

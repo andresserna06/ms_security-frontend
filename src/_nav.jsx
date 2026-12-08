@@ -21,6 +21,8 @@ import {
   cilWallet,
   cilCart,
   cilList,
+  cilMap,
+  cilHeart,
 } from '@coreui/icons'
 import authService from './services/authService'
 import { canAccessRoute } from './utils/routeAccess'
@@ -80,7 +82,7 @@ const _nav = [
     name: 'Equipos y Deportes',
     to: '/team-sports',
     icon: <CIcon icon={cilBasketball} customClassName="nav-icon" />,
-    permission: { method: 'GET', url: '/teams' },
+    permission: { method: 'GET', url: '/teams/{teamId}/sports' },
   },
   {
     component: CNavItem,
@@ -94,7 +96,7 @@ const _nav = [
     name: 'Desarrollo del Torneo',
     to: '/tournament-overview',
     icon: <CIcon icon={cilSitemap} customClassName="nav-icon" />,
-    permission: { method: 'GET', url: '/tournaments' },
+    permission: { method: 'GET', url: '/tournaments/{id}/overview' },
   },
   {
     component: CNavItem,
@@ -108,21 +110,21 @@ const _nav = [
     name: 'Habilidades de Jugadores',
     to: '/player-skills',
     icon: <CIcon icon={cilStar} customClassName="nav-icon" />,
-    permission: { method: 'GET', url: '/player-skills' },
+    permission: { method: 'GET', url: '/players/{playerId}/skills' },
   },
   {
     component: CNavItem,
     name: 'Contratos',
     to: '/contracts',
     icon: <CIcon icon={cilNotes} customClassName="nav-icon" />,
-    permission: { method: 'GET', url: '/contracts' },
+    permission: { method: 'GET', url: '/teams/{teamId}/players' },
   },
   {
     component: CNavItem,
     name: 'Inscripciones',
     to: '/registrations',
     icon: <CIcon icon={cilClipboard} customClassName="nav-icon" />,
-    permission: { method: 'GET', url: '/tournaments' },
+    permission: { method: 'GET', url: '/tournaments/{tournamentId}/registrations' },
   },
   {
     component: CNavItem,
@@ -182,7 +184,28 @@ const _nav = [
     name: 'Resultados y Anotaciones',
     to: '/match-results',
     icon: <CIcon icon={cilCheckCircle} customClassName="nav-icon" />,
-    permission: { method: 'GET', url: '/match-results' },
+    permission: { method: 'GET', url: '/matches/{id}/scoring-events' },
+  },
+  {
+    component: CNavItem,
+    name: 'Escenarios Deportivos',
+    to: '/venues',
+    icon: <CIcon icon={cilLocationPin} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/venues' },
+  },
+  {
+    component: CNavItem,
+    name: 'Escenarios por Torneo',
+    to: '/tournament-venues',
+    icon: <CIcon icon={cilMap} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/tournament-venues' },
+  },
+  {
+    component: CNavItem,
+    name: 'Equipos de Interés',
+    to: '/fan-teams',
+    icon: <CIcon icon={cilHeart} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/fans/{fanId}/teams' },
   },
 ]
 

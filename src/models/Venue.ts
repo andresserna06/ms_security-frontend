@@ -1,7 +1,9 @@
-export interface VenueRef {
+﻿export interface VenueRef {
   id: number;
   name: string;
 }
+
+export type VenueSummary = VenueRef;
 
 export interface VenuePayload {
   name: string;
@@ -10,6 +12,19 @@ export interface VenuePayload {
   capacity?: number | null;
   active?: boolean;
   parentVenueId?: number | null;
+}
+
+export interface ListVenuesFilters {
+  active?: boolean;
+  all?: boolean;
+  name?: string;
+  city?: string;
+  parentVenueId?: number;
+}
+
+export interface ListSubVenuesFilters {
+  active?: boolean;
+  all?: boolean;
 }
 
 export class Venue {
@@ -21,6 +36,7 @@ export class Venue {
   active!: boolean;
   parentVenueId!: number | null;
   parentVenue?: VenueRef | null;
+  subVenuesCount?: number;
 
   constructor(
     data?: Partial<Venue> & {

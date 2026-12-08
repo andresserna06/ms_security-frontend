@@ -17,6 +17,7 @@ const tournamentsById = new Map<number, string>();
 const phasesById = new Map<number, string>();
 const groupsById = new Map<number, string>();
 const matchesById = new Map<number, MatchEntry>();
+const venuesById = new Map<number, string>();
 const rolesById = new Map<number, string>();
 const permissionsById = new Map<number, string>();
 
@@ -150,6 +151,12 @@ function captureNestedEntities(item: Record<string, any>): void {
   if (item.match && typeof item.match === "object") {
     registerMatchItem(item.match);
   }
+  if (item.venue && typeof item.venue === "object") {
+    registerNamedItem(venuesById, item.venue);
+  }
+  if (item.parentVenue && typeof item.parentVenue === "object") {
+    registerNamedItem(venuesById, item.parentVenue);
+  }
   if (Array.isArray(item.skills)) {
     item.skills.forEach((s: any) => {
       if (s && typeof s === "object") {
@@ -215,6 +222,10 @@ export function captureSportsEntitiesFromResponse(
     /^\/matches(\/\d+)?(\/(start|finish|result))?$/.test(cleanPath)
   ) {
     items.forEach(registerMatchItem);
+  } else if (
+    /^\/venues(\/\d+)?(\/(activate|deactivate|subvenues))?$/.test(cleanPath)
+  ) {
+    items.forEach((item) => registerNamedItem(venuesById, item));
   }
 
   items.forEach(captureNestedEntities);
@@ -274,6 +285,10 @@ const ENTITY_PATTERNS: Array<{
   {
     regex: /\b(partido)\s+(?:(?:con\s+)?id\s+|#)?(\d+)\b/gi,
     resolve: getMatchDisplayName,
+  },
+  {
+    regex: /\b(escenario(?:\s+deportivo)?)\s+(?:(?:con\s+)?id\s+|#)?(\d+)\b/gi,
+    resolve: (id) => venuesById.get(id) ?? null,
   },
   {
     regex: /\b(usuario)\s+(?:(?:con\s+)?id\s+|#)?(\d+)\b/gi,

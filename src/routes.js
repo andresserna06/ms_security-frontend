@@ -3,13 +3,13 @@
 // Dashboard
 const Dashboard = React.lazy(() => import('./views/dashboard/DashboardPage'))
 
-// AdministraciÃ³n y Seguridad
+// Administraci�n y Seguridad
 const UsersPage = React.lazy(() => import('./views/users/UsersPage'))
 const Roles = React.lazy(() => import('./views/roles/Roles'))
 const RolePermissions = React.lazy(() => import('./views/role-permissions/RolePermissions'))
 const Permissions = React.lazy(() => import('./views/permissions/Permissions'))
 
-// GestiÃ³n Deportiva
+// Gesti�n Deportiva
 const TeamsPage = React.lazy(() => import('./views/teams/TeamsPage'))
 const TeamSportsPage = React.lazy(() => import('./views/team-sports/TeamSportsPage'))
 const TournamentsPage = React.lazy(() => import('./views/tournaments/TournamentsPage'))
@@ -37,6 +37,11 @@ const TicketPurchaseResultPage = React.lazy(
   () => import('./views/ticket-sales/TicketPurchaseResultPage'),
 )
 const MyTicketsPage = React.lazy(() => import('./views/ticket-sales/MyTicketsPage'))
+const VenuesPage = React.lazy(() => import('./views/venues/VenuesPage'))
+const TournamentVenuesPage = React.lazy(
+  () => import('./views/tournament-venues/TournamentVenuesPage'),
+)
+const FanTeamsPage = React.lazy(() => import('./views/fan-teams/FanTeamsPage'))
 
 export const routes = [
   { path: '/', exact: true, name: 'Inicio' },
@@ -75,7 +80,7 @@ export const routes = [
     path: '/team-sports',
     name: 'Equipos y Deportes',
     element: TeamSportsPage,
-    permission: { method: 'GET', url: '/teams' },
+    permission: { method: 'GET', url: '/teams/{teamId}/sports' },
   },
   {
     path: '/tournaments',
@@ -87,13 +92,13 @@ export const routes = [
     path: '/tournament-overview',
     name: 'Desarrollo del Torneo',
     element: TournamentOverviewPage,
-    permission: { method: 'GET', url: '/tournaments' },
+    permission: { method: 'GET', url: '/tournaments/{id}/overview' },
   },
   {
     path: '/tournament-overview/:id',
     name: 'Desarrollo del Torneo',
     element: TournamentOverviewPage,
-    permission: { method: 'GET', url: '/tournaments' },
+    permission: { method: 'GET', url: '/tournaments/{id}/overview' },
   },
   {
     path: '/players',
@@ -105,19 +110,19 @@ export const routes = [
     path: '/player-skills',
     name: 'Habilidades de Jugadores',
     element: PlayerSkillsPage,
-    permission: { method: 'GET', url: '/player-skills' },
+    permission: { method: 'GET', url: '/players/{playerId}/skills' },
   },
   {
     path: '/contracts',
     name: 'Contratos',
     element: ContractsPage,
-    permission: { method: 'GET', url: '/contracts' },
+    permission: { method: 'GET', url: '/teams/{teamId}/players' },
   },
   {
     path: '/registrations',
     name: 'Inscripciones',
     element: RegistrationsPage,
-    permission: { method: 'GET', url: '/tournaments' },
+    permission: { method: 'GET', url: '/tournaments/{tournamentId}/registrations' },
   },
   {
     path: '/finals',
@@ -183,10 +188,26 @@ export const routes = [
     path: '/match-results',
     name: 'Resultados y Anotaciones',
     element: MatchResultsPage,
-    permission: { method: 'GET', url: '/match-results' },
+    permission: { method: 'GET', url: '/matches/{id}/scoring-events' },
+  },
+  {
+    path: '/venues',
+    name: 'Escenarios Deportivos',
+    element: VenuesPage,
+    permission: { method: 'GET', url: '/venues' },
+  },
+  {
+    path: '/tournament-venues',
+    name: 'Escenarios por Torneo',
+    element: TournamentVenuesPage,
+    permission: { method: 'GET', url: '/tournament-venues' },
+  },
+  {
+    path: '/fan-teams',
+    name: 'Equipos de Inter�s',
+    element: FanTeamsPage,
+    permission: { method: 'GET', url: '/fans/{fanId}/teams' },
   },
 ]
 
 export default routes
-
-

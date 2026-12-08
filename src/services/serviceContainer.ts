@@ -24,6 +24,8 @@ import { PaymentMethodService } from "./paymentMethodService";
 import { FanPaymentMethodService } from "./fanPaymentMethodService";
 import { FanService } from "./fanService";
 import { TicketService } from "./ticketService";
+import { TournamentVenueService } from "./tournamentVenueService";
+import { FanTeamService } from "./fanTeamService";
 import { GoogleOAuthProviderService } from "./googleOAuthProviderService";
 import { AzureOAuthProviderService } from "./azureOAuthProviderService";
 import { GithubOAuthProviderService } from "./githubOAuthProviderService";
@@ -68,6 +70,8 @@ export const serviceContainer = {
   fanPaymentMethodService: new FanPaymentMethodService(),
   fanService: new FanService(),
   ticketService: new TicketService(),
+  tournamentVenueService: new TournamentVenueService(),
+  fanTeamService: new FanTeamService(),
 };
 
 export type ServiceContainer = typeof serviceContainer;
