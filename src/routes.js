@@ -32,6 +32,9 @@ const FanTeamsPage = React.lazy(() => import('./views/fan-teams/FanTeamsPage'))
 const MatchTrackingPage = React.lazy(
   () => import('./views/match-tracking/MatchTrackingPage'),
 )
+const ChatPage = React.lazy(() => import('./views/chat/ChatPage'))
+const BetsPage = React.lazy(() => import('./views/bets/BetsPage'))
+const BetsAdminPage = React.lazy(() => import('./views/bets/BetsAdminPage'))
 
 export const routes = [
   { path: '/', exact: true, name: 'Inicio' },
@@ -173,6 +176,24 @@ export const routes = [
     name: 'Seguimiento en Vivo',
     element: MatchTrackingPage,
     permission: { method: 'GET', url: '/matches/{matchId}/board' },
+  },
+  {
+    path: '/chat',
+    name: 'Chat',
+    element: ChatPage,
+    permission: { method: 'GET', url: '/chat/conversations' },
+  },
+  {
+    path: '/bets',
+    name: 'Apuestas',
+    element: BetsPage,
+    permission: { method: 'GET', url: '/bets/mine' },
+  },
+  {
+    path: '/bets-admin',
+    name: 'Gestión de Apuestas',
+    element: BetsAdminPage,
+    permission: { method: 'GET', url: '/matches/{matchId}/bets' },
   },
 ]
 

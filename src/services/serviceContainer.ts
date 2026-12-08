@@ -24,6 +24,8 @@ import { FanService } from "./fanService";
 import { FanTeamService } from "./fanTeamService";
 import { MatchTrackingService } from "./matchTrackingService";
 import { BallService } from "./ballService";
+import { ChatService } from "./chatService";
+import { BetService } from "./betService";
 import { GoogleOAuthProviderService } from "./googleOAuthProviderService";
 import { AzureOAuthProviderService } from "./azureOAuthProviderService";
 import { GithubOAuthProviderService } from "./githubOAuthProviderService";
@@ -68,6 +70,8 @@ export const serviceContainer = {
   fanTeamService: new FanTeamService(),
   matchTrackingService: new MatchTrackingService(),
   ballService: new BallService(),
+  chatService: new ChatService(),
+  betService: new BetService(),
 };
 
 export type ServiceContainer = typeof serviceContainer;
