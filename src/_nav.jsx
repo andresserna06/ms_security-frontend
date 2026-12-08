@@ -20,6 +20,7 @@ import {
   cilLocationPin,
   cilMap,
   cilHeart,
+  cilChatBubble,
 } from '@coreui/icons'
 import authService from './services/authService'
 import { canAccessRoute } from './utils/routeAccess'
@@ -171,6 +172,13 @@ const _nav = [
     to: '/fan-teams',
     icon: <CIcon icon={cilHeart} customClassName="nav-icon" />,
     permission: { method: 'GET', url: '/fans/{fanId}/teams' },
+  },
+  {
+    component: CNavItem,
+    name: 'Chat',
+    to: '/chat',
+    icon: <CIcon icon={cilChatBubble} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/chat/conversations' },
   },
 ]
 

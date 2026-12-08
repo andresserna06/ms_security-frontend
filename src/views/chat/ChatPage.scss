@@ -1,0 +1,74 @@
+// Chat (HU-GH-01) con los colores de JPA Sports (verde del sidebar #70B038).
+$jpa-green: #70b038;
+$jpa-green-dark: #538827;
+$jpa-green-darker: #3d681b;
+$jpa-green-light: #eef6e6;
+
+.jpa-chat {
+  .jpa-chat-header {
+    border-bottom: 3px solid $jpa-green;
+  }
+
+  .jpa-chat-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+    font-weight: 600;
+    background: linear-gradient(135deg, $jpa-green 0%, $jpa-green-darker 100%);
+    color: #ffffff;
+  }
+
+  .form-control:focus {
+    border-color: $jpa-green;
+    box-shadow: 0 0 0 0.2rem rgba(112, 176, 56, 0.25);
+  }
+
+  .jpa-chat-list .list-group-item {
+    border-left: 3px solid transparent;
+
+    &:hover {
+      background-color: $jpa-green-light;
+    }
+
+    &.active {
+      background-color: $jpa-green;
+      border-color: $jpa-green;
+      border-left-color: $jpa-green-darker;
+      color: #ffffff;
+    }
+  }
+
+  .jpa-chat-badge-fan {
+    background-color: $jpa-green !important;
+    color: #ffffff !important;
+  }
+
+  .jpa-chat-badge-player {
+    background-color: $jpa-green-darker !important;
+    color: #ffffff !important;
+  }
+
+  .jpa-chat-messages {
+    background-color: #f7faf4;
+    border-radius: 0.5rem;
+  }
+
+  .jpa-chat-bubble {
+    max-width: 75%;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-radius: 1rem;
+
+    &.mine {
+      background-color: $jpa-green;
+      color: #ffffff;
+      border-bottom-right-radius: 0.25rem;
+    }
+
+    &.theirs {
+      background-color: #ffffff;
+      border: 1px solid #d9e8cc;
+      border-bottom-left-radius: 0.25rem;
+    }
+  }
+}
