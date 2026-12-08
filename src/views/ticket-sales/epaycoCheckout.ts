@@ -40,19 +40,9 @@ function getScriptElement(): HTMLScriptElement | null {
   return document.querySelector(`script[src="${EPAYCO_SCRIPT_URL}"]`) as HTMLScriptElement | null;
 }
 
-function logCheckoutDebug(stage: string, checkout: EpaycoCheckoutConfig, extra?: Record<string, unknown>) {
-  const safe = {
-    stage,
-    origin: window.location.origin,
-    gateway: "EPAYCO",
-    reference: checkout.invoice ?? null,
-    key: maskKey(checkout.key),
-    test: checkout.test,
-    amount: checkout.amount,
-    currency: checkout.currency,
-    ...extra,
-  };
-  console.info("[ePayco checkout]", safe);
+function dbg(event: string, data?: Record<string, unknown>) {
+  const payload = { ts: new Date().toISOString(), event, ...(data ?? {}) };
+  console.info("[EPAYCO-DBG]", payload);
 }
 
 export function getEpaycoScriptStatus(): {
@@ -60,71 +50,17 @@ export function getEpaycoScriptStatus(): {
   checkoutAvailable: boolean;
   windowEpaycoExists: boolean;
   windowEpaycoCheckoutExists: boolean;
+  scriptTagsCount: number;
 } {
-  const scriptTag = getScriptElement();
   const epayco = window.ePayco;
   const checkoutApi = epayco?.checkout;
+  const scriptTagsCount = document.querySelectorAll(`script[src*="checkout.epayco.co/checkout.js"]`).length;
   return {
-    scriptTagPresent: Boolean(scriptTag),
+    scriptTagPresent: Boolean(getScriptElement()),
     checkoutAvailable: Boolean(checkoutApi && typeof checkoutApi.configure === "function"),
     windowEpaycoExists: Boolean(epayco),
     windowEpaycoCheckoutExists: Boolean(checkoutApi),
-  };
-}
-
-function installCreateTransactionMonitor(): () => { rejected: boolean; detail: string | null } {
-  let rejected = false;
-  let detail: string | null = null;
-
-  const markRejected = (source: string, status: number, url: string) => {
-    rejected = true;
-    detail = `${source} ${status} ${url}`;
-    const message =
-      "ePayco rechazo la creacion de la transaccion (HTTP 403 en secure.epayco.co/create/transaction). El script checkout.js cargo, pero ePayco rechazo la solicitud. Revisa en Network la respuesta de ePayco, confirma key publica de sandbox con test=true y revisa payload/URLs (response/confirmation) sin cambiarlas por tu cuenta.";
-    console.error("[ePayco checkout] (b) create/transaction rechazada", {
-      source,
-      status,
-      url,
-      origin: window.location.origin,
-      hint: "Revisar respuesta en Network de secure.epayco.co/create/transaction; validar key publica sandbox + test=true + payload/URLs.",
-    });
-    sessionStorage.setItem("epaycoCheckoutError", message);
-    window.dispatchEvent(new CustomEvent("epayco:create-transaction-rejected", { detail: { status, url } }));
-  };
-
-  const isTarget = (url: string) => url.includes("secure.epayco.co/create/transaction");
-
-  const originalFetch = window.fetch.bind(window);
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    const response = await originalFetch(input, init);
-    if (isTarget(url) && response.status === 403) {
-      markRejected("fetch", response.status, url);
-    }
-    return response;
-  };
-
-  const originalOpen = XMLHttpRequest.prototype.open;
-  const originalSend = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...rest: any[]) {
-    (this as any).__epaycoUrl = String(url);
-    return originalOpen.apply(this, [method, url, ...(rest as [boolean, string?, string?])]);
-  };
-  XMLHttpRequest.prototype.send = function (...args: any[]) {
-    this.addEventListener("loadend", () => {
-      const url = String((this as any).__epaycoUrl ?? "");
-      if (isTarget(url) && this.status === 403) {
-        markRejected("xhr", this.status, url);
-      }
-    });
-    return originalSend.apply(this, args as [Document | XMLHttpRequestBodyInit | null | undefined]);
-  };
-
-  return () => {
-    window.fetch = originalFetch;
-    XMLHttpRequest.prototype.open = originalOpen;
-    XMLHttpRequest.prototype.send = originalSend;
-    return { rejected, detail };
+    scriptTagsCount,
   };
 }
 
@@ -144,13 +80,22 @@ export function openEpaycoCheckout(checkout: EpaycoCheckoutConfig): void {
   const scriptStatus = getEpaycoScriptStatus();
   const epayco = window.ePayco;
   const checkoutApi = epayco?.checkout;
+  const onTokenReceivedType = typeof (checkoutApi as any)?.onTokenReceived;
+
+  dbg("checkout:before-open-check", {
+    origin: window.location.origin,
+    typeofWindowEpayco: typeof window.ePayco,
+    typeofCheckoutConfigure: typeof checkoutApi?.configure,
+    typeofOnTokenReceived: onTokenReceivedType,
+    checkoutJsScriptTags: scriptStatus.scriptTagsCount,
+    ...scriptStatus,
+  });
+
   if (!epayco || !checkoutApi || typeof checkoutApi.configure !== "function") {
-    console.error("[ePayco checkout] (a) script no cargado / window.ePayco.checkout no disponible", {
+    console.error("[EPAYCO-DBG] (a) script no cargado / window.ePayco.checkout no disponible", {
       origin: window.location.origin,
       scriptUrl: EPAYCO_SCRIPT_URL,
       ...scriptStatus,
-      hint:
-        "Verifica en Network que https://checkout.epayco.co/checkout.js responda 200. Causas comunes: bloqueador de anuncios, CSP del frontend, red/VPN/firewall.",
     });
     throw new EpaycoOpenError(
       "SCRIPT_NOT_LOADED",
@@ -158,21 +103,26 @@ export function openEpaycoCheckout(checkout: EpaycoCheckoutConfig): void {
     );
   }
 
-  logCheckoutDebug("before-configure", checkout);
+  dbg("checkout:before-configure", {
+    origin: window.location.origin,
+    reference: checkout.invoice ?? null,
+    test: String(checkout.test) === "true",
+    amount: checkout.amount ?? null,
+    currency: checkout.currency ?? null,
+    key: maskKey(checkout.key),
+  });
 
   const handler = checkoutApi.configure({
     key: String(checkout.key),
     test: String(checkout.test) === "true",
   });
 
-  console.info("[ePayco checkout] script cargado y handler configurado", {
+  dbg("checkout:after-configure", {
     origin: window.location.origin,
     reference: checkout.invoice ?? null,
-    key: maskKey(checkout.key),
-    test: String(checkout.test) === "true",
+    hasHandler: Boolean(handler),
+    typeofHandlerOpen: typeof handler?.open,
   });
-
-  const restoreMonitor = installCreateTransactionMonitor();
 
   const payload = {
     name: checkout.name,
@@ -192,17 +142,22 @@ export function openEpaycoCheckout(checkout: EpaycoCheckoutConfig): void {
     extra3: checkout.extra3,
   };
 
-  logCheckoutDebug("before-open", checkout, {
-    invoice: payload.invoice,
-    amount: payload.amount,
-    currency: payload.currency,
+  dbg("checkout:before-open", {
+    origin: window.location.origin,
+    reference: checkout.invoice ?? null,
+    amount: checkout.amount ?? null,
+    currency: checkout.currency ?? null,
+    external: checkout.external ?? null,
   });
 
   try {
     handler.open(payload);
+    dbg("checkout:after-open", {
+      origin: window.location.origin,
+      reference: checkout.invoice ?? null,
+    });
   } catch (err: any) {
-    restoreMonitor();
-    console.error("[ePayco checkout] (c) error al abrir checkout", {
+    console.error("[EPAYCO-DBG] (c) error al abrir checkout", {
       origin: window.location.origin,
       reference: checkout.invoice ?? null,
       message: err?.message ?? String(err),
@@ -214,10 +169,6 @@ export function openEpaycoCheckout(checkout: EpaycoCheckoutConfig): void {
       err?.message,
     );
   }
-
-  window.setTimeout(() => {
-    restoreMonitor();
-  }, 15000);
 }
 
 export function isEpaycoGateway(gateway?: string | null): boolean {
