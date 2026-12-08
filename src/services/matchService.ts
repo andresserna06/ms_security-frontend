@@ -62,6 +62,8 @@ function buildUpdatePayload(payload: MatchUpdatePayload): MatchUpdatePayload {
   if (payload.phaseId !== undefined) body.phaseId = Number(payload.phaseId);
   if (payload.homeTeamId !== undefined) body.homeTeamId = Number(payload.homeTeamId);
   if (payload.awayTeamId !== undefined) body.awayTeamId = Number(payload.awayTeamId);
+  if (payload.venueId !== undefined) body.venueId = payload.venueId === null ? null : Number(payload.venueId);
+  if (payload.ticketSalesEnabled !== undefined) body.ticketSalesEnabled = Boolean(payload.ticketSalesEnabled);
   return body;
 }
 
@@ -132,6 +134,18 @@ export class MatchService implements IMatchService {
         awayScore: Number(payload.awayScore),
       }),
     });
+    if (data && typeof data === "object") return toMatch(data);
+    return undefined;
+  }
+
+  async enableTicketSales(id: number): Promise<Match | void> {
+    const data = await sportsRequest<any>(`/matches/${id}/ticket-sales/enable`, { method: "PATCH" });
+    if (data && typeof data === "object") return toMatch(data);
+    return undefined;
+  }
+
+  async disableTicketSales(id: number): Promise<Match | void> {
+    const data = await sportsRequest<any>(`/matches/${id}/ticket-sales/disable`, { method: "PATCH" });
     if (data && typeof data === "object") return toMatch(data);
     return undefined;
   }

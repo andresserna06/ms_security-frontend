@@ -60,7 +60,7 @@ function statusLabel(status?: string): string {
 }
 
 export default function MyTicketsPage() {
-  const { authService, fanService, ticketService, matchService, teamService, venueService, seatingZoneService } =
+  const { authService, fanService, ticketService, matchService, teamService, seatingZoneService } =
     serviceContainer;
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -70,6 +70,7 @@ export default function MyTicketsPage() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [zonesByVenue, setZonesByVenue] = useState<Record<number, SeatingZone[]>>({});
+  const [zonesById, setZonesById] = useState<Record<number, SeatingZone>>({});
 
   const teamsById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const matchesById = useMemo(() => new Map(matches.map((m) => [m.id, m])), [matches]);
@@ -125,10 +126,30 @@ export default function MyTicketsPage() {
         }),
       );
       const map: Record<number, SeatingZone[]> = {};
+      const byId: Record<number, SeatingZone> = {};
       zoneEntries.forEach(([venueId, zones]) => {
         map[venueId] = zones;
+        zones.forEach((z) => { byId[z.id] = z; });
       });
+
+      const missingZoneIds = Array.from(
+        new Set(
+          ticketsData
+            .map((t) => t.seatingZoneId)
+            .filter((id): id is number => typeof id === "number" && Number.isFinite(id) && !byId[id]),
+        ),
+      );
+      if (missingZoneIds.length > 0) {
+        const resolved = await Promise.allSettled(missingZoneIds.map((id) => seatingZoneService.getById(id)));
+        resolved.forEach((result, idx) => {
+          if (result.status === "fulfilled" && result.value) {
+            byId[missingZoneIds[idx]] = result.value;
+          }
+        });
+      }
+
       setZonesByVenue(map);
+      setZonesById(byId);
     } catch (err: any) {
       setError(err?.message || "No fue posible cargar los boletos.");
       setTickets([]);
@@ -142,12 +163,19 @@ export default function MyTicketsPage() {
   }, [load]);
 
   const zoneName = (ticket: Ticket): string => {
+    const byId = zonesById[ticket.seatingZoneId];
+    if (byId?.name) return byId.name;
     const match = matchesById.get(ticket.matchId);
     const venueId = match?.venueId;
-    if (!venueId) return `Localidad #${ticket.seatingZoneId}`;
-    const zones = zonesByVenue[venueId] ?? [];
-    return zones.find((z) => z.id === ticket.seatingZoneId)?.name ?? `Localidad #${ticket.seatingZoneId}`;
+    if (venueId) {
+      const zones = zonesByVenue[venueId] ?? [];
+      const found = zones.find((z) => z.id === ticket.seatingZoneId);
+      if (found?.name) return found.name;
+    }
+    return "Localidad";
   };
+
+  const fanDisplayName = authService.getUserName()?.trim() || "Aficionado";
 
   if (loading) {
     return (
@@ -163,7 +191,7 @@ export default function MyTicketsPage() {
         <div>
           <h2 className="mb-0 fw-bold">Mis boletos</h2>
           <p className="text-body-secondary mb-0 small">
-            {fan ? `Aficionado #${fan.id} (usuario ${fan.userId})` : "Consulta tus boletos comprados."}
+            {fan ? fanDisplayName : "Consulta tus boletos comprados."}
           </p>
         </div>
         <button type="button" className="btn btn-outline-secondary" onClick={() => void load()}>
@@ -204,7 +232,7 @@ export default function MyTicketsPage() {
                         <td>
                           {match
                             ? `${teamName(match.homeTeamId)} vs ${teamName(match.awayTeamId)}`
-                            : `Partido #${ticket.matchId}`}
+                            : "Partido"}
                         </td>
                         <td>{zoneName(ticket)}</td>
                         <td>

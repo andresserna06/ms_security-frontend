@@ -15,4 +15,6 @@ export interface IMatchService {
   start(id: number): Promise<Match | void>;
   saveResult(id: number, payload: MatchResultPayload): Promise<Match | void>;
   finish(id: number, payload: MatchFinishPayload): Promise<Match | void>;
+  enableTicketSales(id: number): Promise<Match | void>;
+  disableTicketSales(id: number): Promise<Match | void>;
 }

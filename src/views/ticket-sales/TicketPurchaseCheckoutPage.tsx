@@ -547,7 +547,6 @@ export default function TicketPurchaseCheckoutPage() {
                       <span className="text-body-secondary">Escenario: </span>
                       <span>{venue?.name ?? (match.venueId ? `Escenario #${match.venueId}` : "No asignado")}</span>
                     </div>
-                    <div className="small text-body-secondary mt-1">Partido #{match.id}</div>
                   </div>
                   <div className="d-flex gap-2 flex-wrap">
                     <CBadge color={MATCH_STATUS_COLORS[match.status]} shape="rounded-pill">
@@ -626,7 +625,7 @@ export default function TicketPurchaseCheckoutPage() {
               <div className="card-header fw-semibold">Resumen de compra</div>
               <div className="card-body">
                 <div className="row g-2 small">
-                  <div className="col-md-6"><div className="text-body-secondary">Aficionado</div><div className="fw-semibold">{fan ? `#${fan.id} (usuario ${fan.userId})` : "No identificado"}</div></div>
+                  <div className="col-md-6"><div className="text-body-secondary">Aficionado</div><div className="fw-semibold">{fan ? (authService.getUserName()?.trim() || "Aficionado") : "No identificado"}</div></div>
                   <div className="col-md-6"><div className="text-body-secondary">Partido</div><div className="fw-semibold">{teamName(match.homeTeamId)} vs {teamName(match.awayTeamId)}</div></div>
                   <div className="col-md-6"><div className="text-body-secondary">Localidad</div><div className="fw-semibold">{selectedZone ? selectedZone.name : "Sin seleccionar"}</div></div>
                   <div className="col-md-6"><div className="text-body-secondary">Método de pago</div><div className="fw-semibold">{selectedMethod ? `${selectedMethod.alias} (CARD ${maskReference(selectedMethod.reference)})` : "Sin seleccionar"}</div></div>

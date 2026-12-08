@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+﻿import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Match, MatchFinishPayload } from "../../models/Match";
 import { Phase } from "../../models/Phase";
 import { Team } from "../../models/Team";
 import { Tournament } from "../../models/Tournament";
+import { Venue } from "../../models/Venue";
 import { serviceContainer } from "../../services/serviceContainer";
 import Alert from "../../components/common/Alert";
 import ConfirmModal from "../../components/common/ConfirmModal";
@@ -27,11 +28,13 @@ export default function MatchesPage() {
     teamService,
     groupService,
     registrationService,
+    venueService,
   } = serviceContainer;
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [phases, setPhases] = useState<Phase[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [venues, setVenues] = useState<Venue[]>([]);
   const [matches, setMatches] = useState<Match[] | null>(null);
 
   const [selectedTournamentId, setSelectedTournamentId] = useState<string>("");
@@ -59,6 +62,7 @@ export default function MatchesPage() {
 
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   const phasesById = useMemo(() => new Map(phases.map((phase) => [phase.id, phase])), [phases]);
+  const venuesById = useMemo(() => new Map(venues.map((venue) => [venue.id, venue])), [venues]);
 
   const tournamentPhases = useMemo(
     () =>
@@ -81,33 +85,37 @@ export default function MatchesPage() {
       const phaseName = phasesById.get(match.phaseId)?.name?.toLowerCase() ?? "";
       const home = teamsById.get(match.homeTeamId ?? -1)?.name?.toLowerCase() ?? "por definir";
       const away = teamsById.get(match.awayTeamId ?? -1)?.name?.toLowerCase() ?? "por definir";
+      const venueName = venuesById.get(match.venueId ?? -1)?.name?.toLowerCase() ?? "";
       return (
         phaseName.includes(query) ||
         home.includes(query) ||
         away.includes(query) ||
+        venueName.includes(query) ||
         match.status.toLowerCase().includes(query)
       );
     });
-  }, [matches, selectedTournamentId, selectedPhaseId, searchTerm, phasesById, teamsById]);
+  }, [matches, selectedTournamentId, selectedPhaseId, searchTerm, phasesById, teamsById, venuesById]);
 
   const loadCatalogs = useCallback(async () => {
     setLoadingCatalogs(true);
     setPageError(null);
     try {
-      const [tournamentsData, teamsData, phasesData] = await Promise.all([
+      const [tournamentsData, teamsData, phasesData, venuesData] = await Promise.all([
         tournamentService.getAll(),
         teamService.getAll(),
         phaseService.getAll(),
+        venueService.getAll(),
       ]);
       setTournaments(tournamentsData);
       setTeams(teamsData);
       setPhases(phasesData);
+      setVenues(venuesData);
     } catch (err: any) {
-      setPageError(err?.message || "No fue posible cargar los catálogos.");
+      setPageError(err?.message || "No fue posible cargar los catǭlogos.");
     } finally {
       setLoadingCatalogs(false);
     }
-  }, [tournamentService, teamService, phaseService]);
+  }, [tournamentService, teamService, phaseService, venueService]);
 
   const loadMatches = useCallback(async () => {
     setLoadingMatches(true);
@@ -166,7 +174,7 @@ export default function MatchesPage() {
         try {
           await loadConfirmedTeams(numericTournamentId);
         } catch {
-          // El formulario mostrará opciones vacías si no hay datos disponibles.
+          // El formulario mostrarǭ opciones vac��as si no hay datos disponibles.
         }
       }
       const numericPhaseId = Number(phaseId);
@@ -175,7 +183,7 @@ export default function MatchesPage() {
         try {
           await loadGroupTeams(phase.id);
         } catch {
-          // El formulario mostrará opciones vacías si no hay datos disponibles.
+          // El formulario mostrarǭ opciones vac��as si no hay datos disponibles.
         }
       }
     },
@@ -226,14 +234,24 @@ export default function MatchesPage() {
           phaseId: values.phaseId,
           homeTeamId: values.homeTeamId,
           awayTeamId: values.awayTeamId,
+          venueId: values.venueId ?? null,
+          ticketSalesEnabled: values.ticketSalesEnabled,
         });
         setSuccess("Partido actualizado correctamente.");
       } else {
-        await matchService.create(values.phaseId, {
+        const created = await matchService.create(values.phaseId, {
           scheduledAt: values.scheduledAt,
           homeTeamId: values.homeTeamId,
           awayTeamId: values.awayTeamId,
         });
+        const needsPatch =
+          values.venueId !== undefined || values.ticketSalesEnabled === true;
+        if (needsPatch && created?.id) {
+          await matchService.update(created.id, {
+            venueId: values.venueId ?? null,
+            ticketSalesEnabled: values.ticketSalesEnabled,
+          });
+        }
         setSuccess("Partido creado correctamente.");
       }
       setShowForm(false);
@@ -302,6 +320,26 @@ export default function MatchesPage() {
     }
   };
 
+  const handleToggleSales = async (match: Match) => {
+    setActionLoading(true);
+    setPageError(null);
+    setSuccess(null);
+    try {
+      if (match.ticketSalesEnabled) {
+        await matchService.disableTicketSales(match.id);
+        setSuccess("Venta de entradas deshabilitada correctamente.");
+      } else {
+        await matchService.enableTicketSales(match.id);
+        setSuccess("Venta de entradas habilitada correctamente.");
+      }
+      await loadMatches();
+    } catch (err: any) {
+      setPageError(err?.message || "No fue posible cambiar el estado de venta.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loadingCatalogs) {
     return (
       <div className="container-fluid mt-3">
@@ -345,12 +383,14 @@ export default function MatchesPage() {
             matches={filteredMatches}
             phasesById={phasesById}
             teamsById={teamsById}
+            venuesById={venuesById}
             isLoading={loadingMatches}
             errorMessage={tableError}
             onStart={handleStart}
             onEdit={openEdit}
             onDelete={(match) => setMatchToDelete(match)}
             onFinish={(match) => setMatchToFinish(match)}
+            onToggleSales={handleToggleSales}
           />
         </div>
       </div>
@@ -361,6 +401,7 @@ export default function MatchesPage() {
         tournaments={tournaments}
         phases={phases}
         teams={teams}
+        venues={venues}
         groupTeamsByPhaseId={groupTeamsByPhaseId}
         confirmedTeamsByTournamentId={confirmedTeamsByTournamentId}
         defaultTournamentId={selectedTournamentId}
@@ -378,7 +419,7 @@ export default function MatchesPage() {
       <ConfirmModal
         visible={Boolean(matchToDelete)}
         title="Eliminar partido"
-        message={<p className="mb-0">¿Desea eliminar este partido?</p>}
+        message={<p className="mb-0">��Desea eliminar este partido?</p>}
         confirmLabel="Eliminar"
         isLoading={actionLoading}
         onConfirm={handleDelete}
@@ -392,7 +433,7 @@ export default function MatchesPage() {
         title="Finalizar partido"
         message={
           <p className="mb-0">
-            ¿Desea finalizar este partido con el marcador{" "}
+            ��Desea finalizar este partido con el marcador{" "}
             <strong>
               {matchToFinish?.homeScore ?? 0} - {matchToFinish?.awayScore ?? 0}
             </strong>

@@ -129,7 +129,6 @@ export default function TicketPurchasePage() {
                       <span className="text-body-secondary">Escenario: </span>
                       <span>{venueName(match.venueId)}</span>
                     </div>
-                    <div className="small text-body-secondary">Partido #{match.id}</div>
 
                     <div className="mt-auto pt-2">
                       <button

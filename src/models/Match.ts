@@ -24,6 +24,8 @@ export interface MatchUpdatePayload {
   phaseId?: number;
   homeTeamId?: number;
   awayTeamId?: number;
+  venueId?: number | null;
+  ticketSalesEnabled?: boolean;
 }
 
 export interface MatchResultPayload {

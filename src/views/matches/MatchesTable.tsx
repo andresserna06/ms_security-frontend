@@ -1,20 +1,23 @@
-import React from "react";
+﻿import React from "react";
 import { CBadge } from "@coreui/react";
 import { Match, MATCH_STATUS_COLORS, MATCH_STATUS_LABELS } from "../../models/Match";
 import { Phase } from "../../models/Phase";
 import { Team } from "../../models/Team";
+import { Venue } from "../../models/Venue";
 import GenericTable, { TableColumn } from "../../components/common/GenericTable";
 
 interface MatchesTableProps {
   matches: Match[] | null;
   phasesById: Map<number, Phase>;
   teamsById: Map<number, Team>;
+  venuesById: Map<number, Venue>;
   isLoading: boolean;
   errorMessage?: string;
   onStart: (match: Match) => void;
   onEdit: (match: Match) => void;
   onDelete: (match: Match) => void;
   onFinish: (match: Match) => void;
+  onToggleSales: (match: Match) => void;
 }
 
 function formatDateTime(value: string): string {
@@ -38,12 +41,14 @@ export default function MatchesTable({
   matches,
   phasesById,
   teamsById,
+  venuesById,
   isLoading,
   errorMessage = "No fue posible obtener los partidos.",
   onStart,
   onEdit,
   onDelete,
   onFinish,
+  onToggleSales,
 }: MatchesTableProps) {
   const columns: TableColumn<Match>[] = [
     {
@@ -74,6 +79,21 @@ export default function MatchesTable({
       ),
     },
     {
+      header: "Escenario",
+      render: (match) => {
+        if (match.venueId === null || match.venueId === undefined) return "Sin escenario";
+        return venuesById.get(match.venueId)?.name ?? `Escenario #${match.venueId}`;
+      },
+    },
+    {
+      header: "Venta",
+      render: (match) => (
+        <CBadge color={match.ticketSalesEnabled ? "success" : "secondary"} shape="rounded-pill">
+          {match.ticketSalesEnabled ? "Habilitada" : "Deshabilitada"}
+        </CBadge>
+      ),
+    },
+    {
       header: "Fase",
       render: (match) => phasesById.get(match.phaseId)?.name ?? `Fase #${match.phaseId}`,
     },
@@ -99,6 +119,13 @@ export default function MatchesTable({
               Finalizar
             </button>
           ) : null}
+          <button
+            type="button"
+            className={`btn btn-sm ${match.ticketSalesEnabled ? "btn-outline-warning" : "btn-outline-info"}`}
+            onClick={() => onToggleSales(match)}
+          >
+            {match.ticketSalesEnabled ? "Deshabilitar venta" : "Habilitar venta"}
+          </button>
         </div>
       ),
     },
