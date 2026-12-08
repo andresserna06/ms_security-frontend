@@ -1,12 +1,5 @@
-import {
-  Match,
-  MatchCreatePayload,
-  MatchFinishPayload,
-  MatchResultPayload,
-  MatchStatus,
-  MatchUpdatePayload,
-} from "../models/Match";
-import { IMatchService } from "./interfaces/IMatchService";
+﻿import { Match, MatchCreatePayload, MatchFinishPayload, MatchResultPayload, MatchStatus, MatchUpdatePayload } from "../models/Match";
+import { IMatchService, MatchQueryFilters } from "./interfaces/IMatchService";
 import { sportsRequest } from "./sportsHttp";
 
 function toNumber(value: unknown): number | undefined {
@@ -20,6 +13,11 @@ function toNumber(value: unknown): number | undefined {
 function toNullableNumber(value: unknown): number | null {
   const parsed = toNumber(value);
   return parsed === undefined ? null : parsed;
+}
+
+function toBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  return undefined;
 }
 
 function toStatus(value: unknown): MatchStatus {
@@ -45,6 +43,8 @@ function toMatch(dto: any): Match {
     awayScore: toNullableNumber(dto?.awayScore ?? dto?.away_score),
     homeTeamId: toNullableNumber(dto?.homeTeamId ?? dto?.home_team_id ?? dto?.homeTeam?.id),
     awayTeamId: toNullableNumber(dto?.awayTeamId ?? dto?.away_team_id ?? dto?.awayTeam?.id),
+    venueId: toNullableNumber(dto?.venueId ?? dto?.venue_id ?? dto?.venue?.id),
+    ticketSalesEnabled: toBoolean(dto?.ticketSalesEnabled ?? dto?.ticket_sales_enabled),
     phaseId: toNumber(dto?.phaseId ?? dto?.phase_id ?? dto?.phase?.id) ?? 0,
   };
 }
@@ -65,9 +65,19 @@ function buildUpdatePayload(payload: MatchUpdatePayload): MatchUpdatePayload {
   return body;
 }
 
+function buildQuery(filters?: MatchQueryFilters): string {
+  if (!filters) return "";
+  const params = new URLSearchParams();
+  if (filters.tournamentId !== undefined) params.set("tournamentId", String(filters.tournamentId));
+  if (filters.phaseId !== undefined) params.set("phaseId", String(filters.phaseId));
+  if (filters.salesEnabled !== undefined) params.set("salesEnabled", String(filters.salesEnabled));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 export class MatchService implements IMatchService {
-  async getAll(): Promise<Match[]> {
-    const data = await sportsRequest<any[]>("/matches");
+  async getAll(filters?: MatchQueryFilters): Promise<Match[]> {
+    const data = await sportsRequest<any[]>(`/matches${buildQuery(filters)}`);
     return Array.isArray(data) ? data.map(toMatch) : [];
   }
 

@@ -1,4 +1,4 @@
-import { Fan } from "../models/Fan";
+﻿import { Fan } from "../models/Fan";
 import { SportsApiError, sportsRequest } from "./sportsHttp";
 
 const FAN_ROLE_NAMES = new Set([
@@ -31,5 +31,10 @@ export class FanService {
   async getAll(): Promise<Fan[]> {
     const data = await sportsRequest<Fan[]>("/fans");
     return Array.isArray(data) ? data.map((item) => new Fan(item)) : [];
+  }
+
+  async getByUserId(userId: number): Promise<Fan | null> {
+    const fans = await this.getAll();
+    return fans.find((fan) => Number(fan.userId) === Number(userId)) ?? null;
   }
 }

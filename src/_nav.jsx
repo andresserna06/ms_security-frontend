@@ -19,6 +19,8 @@ import {
   cilSitemap,
   cilLocationPin,
   cilWallet,
+  cilCart,
+  cilList,
 } from '@coreui/icons'
 import authService from './services/authService'
 import { canAccessRoute } from './utils/routeAccess'
@@ -149,6 +151,24 @@ const _nav = [
     to: '/fan-payment-methods',
     icon: <CIcon icon={cilWallet} customClassName="nav-icon" />,
     permission: { method: 'GET', url: '/fan-payment-methods' },
+  },
+  {
+    component: CNavTitle,
+    name: 'Boletos',
+  },
+  {
+    component: CNavItem,
+    name: 'Comprar entrada',
+    to: '/ticket-purchase',
+    icon: <CIcon icon={cilCart} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/matches' },
+  },
+  {
+    component: CNavItem,
+    name: 'Mis boletos',
+    to: '/my-tickets',
+    icon: <CIcon icon={cilList} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/tickets' },
   },
   {
     component: CNavItem,

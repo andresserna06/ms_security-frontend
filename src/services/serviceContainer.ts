@@ -1,4 +1,4 @@
-import { RoleService } from "./roleService";
+﻿import { RoleService } from "./roleService";
 import { PermissionService } from "./permissionService";
 import { UserRoleService } from "./userRoleService";
 import { UserService } from "./userService";
@@ -23,6 +23,7 @@ import { SeatingZoneService } from "./seatingZoneService";
 import { PaymentMethodService } from "./paymentMethodService";
 import { FanPaymentMethodService } from "./fanPaymentMethodService";
 import { FanService } from "./fanService";
+import { TicketService } from "./ticketService";
 import { GoogleOAuthProviderService } from "./googleOAuthProviderService";
 import { AzureOAuthProviderService } from "./azureOAuthProviderService";
 import { GithubOAuthProviderService } from "./githubOAuthProviderService";
@@ -66,6 +67,7 @@ export const serviceContainer = {
   paymentMethodService: new PaymentMethodService(),
   fanPaymentMethodService: new FanPaymentMethodService(),
   fanService: new FanService(),
+  ticketService: new TicketService(),
 };
 
 export type ServiceContainer = typeof serviceContainer;

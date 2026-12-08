@@ -1,15 +1,15 @@
-import React from 'react'
+﻿import React from 'react'
 
 // Dashboard
 const Dashboard = React.lazy(() => import('./views/dashboard/DashboardPage'))
 
-// Administración y Seguridad
+// AdministraciÃ³n y Seguridad
 const UsersPage = React.lazy(() => import('./views/users/UsersPage'))
 const Roles = React.lazy(() => import('./views/roles/Roles'))
 const RolePermissions = React.lazy(() => import('./views/role-permissions/RolePermissions'))
 const Permissions = React.lazy(() => import('./views/permissions/Permissions'))
 
-// Gestión Deportiva
+// GestiÃ³n Deportiva
 const TeamsPage = React.lazy(() => import('./views/teams/TeamsPage'))
 const TeamSportsPage = React.lazy(() => import('./views/team-sports/TeamSportsPage'))
 const TournamentsPage = React.lazy(() => import('./views/tournaments/TournamentsPage'))
@@ -28,6 +28,15 @@ const SeatingZonesPage = React.lazy(() => import('./views/seating-zones/SeatingZ
 const FanPaymentMethodsPage = React.lazy(
   () => import('./views/fan-payment-methods/FanPaymentMethodsPage'),
 )
+
+const TicketPurchasePage = React.lazy(() => import('./views/ticket-sales/TicketPurchasePage'))
+const TicketPurchaseCheckoutPage = React.lazy(
+  () => import('./views/ticket-sales/TicketPurchaseCheckoutPage'),
+)
+const TicketPurchaseResultPage = React.lazy(
+  () => import('./views/ticket-sales/TicketPurchaseResultPage'),
+)
+const MyTicketsPage = React.lazy(() => import('./views/ticket-sales/MyTicketsPage'))
 
 export const routes = [
   { path: '/', exact: true, name: 'Inicio' },
@@ -135,6 +144,30 @@ export const routes = [
     permission: { method: 'GET', url: '/fan-payment-methods' },
   },
   {
+    path: '/ticket-purchase',
+    name: 'Comprar entrada',
+    element: TicketPurchasePage,
+    permission: { method: 'GET', url: '/matches' },
+  },
+  {
+    path: '/ticket-purchase/result',
+    name: 'Resultado del pago',
+    element: TicketPurchaseResultPage,
+    permission: { method: 'GET', url: '/matches' },
+  },
+  {
+    path: '/ticket-purchase/:matchId',
+    name: 'Comprar entrada',
+    element: TicketPurchaseCheckoutPage,
+    permission: { method: 'GET', url: '/matches' },
+  },
+  {
+    path: '/my-tickets',
+    name: 'Mis boletos',
+    element: MyTicketsPage,
+    permission: { method: 'GET', url: '/tickets' },
+  },
+  {
     path: '/player-profile',
     name: 'Perfil Deportivo',
     element: PlayerProfilePage,
@@ -155,3 +188,5 @@ export const routes = [
 ]
 
 export default routes
+
+
