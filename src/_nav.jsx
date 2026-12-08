@@ -21,6 +21,8 @@ import {
   cilMap,
   cilHeart,
   cilChatBubble,
+  cilMoney,
+  cilBalanceScale,
 } from '@coreui/icons'
 import authService from './services/authService'
 import { canAccessRoute } from './utils/routeAccess'
@@ -179,6 +181,20 @@ const _nav = [
     to: '/chat',
     icon: <CIcon icon={cilChatBubble} customClassName="nav-icon" />,
     permission: { method: 'GET', url: '/chat/conversations' },
+  },
+  {
+    component: CNavItem,
+    name: 'Apuestas',
+    to: '/bets',
+    icon: <CIcon icon={cilMoney} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/bets/mine' },
+  },
+  {
+    component: CNavItem,
+    name: 'Gestión de Apuestas',
+    to: '/bets-admin',
+    icon: <CIcon icon={cilBalanceScale} customClassName="nav-icon" />,
+    permission: { method: 'GET', url: '/matches/{matchId}/bets' },
   },
 ]
 

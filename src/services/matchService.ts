@@ -102,6 +102,12 @@ export class MatchService implements IMatchService {
     return undefined;
   }
 
+  async cancel(id: number): Promise<Match | void> {
+    const data = await sportsRequest<any>(`/matches/${id}/cancel`, { method: "PATCH" });
+    if (data && typeof data === "object") return toMatch(data);
+    return undefined;
+  }
+
   async saveResult(id: number, payload: MatchResultPayload): Promise<Match | void> {
     const data = await sportsRequest<any>(`/matches/${id}/result`, {
       method: "PUT",
