@@ -28,6 +28,10 @@ export default defineConfig(() => {
     },
     server: {
       port: 3000,
+      // Inside Docker on Windows file events do not reach the container:
+      // docker-compose.dev.yml sets VITE_WATCH_POLLING=true. Local runs are unchanged.
+      watch:
+        process.env.VITE_WATCH_POLLING === 'true' ? { usePolling: true, interval: 300 } : undefined,
       proxy: {
         // https://vitejs.dev/config/server-options.html
       },
