@@ -10,6 +10,8 @@ export const SELECTION_LABELS: Record<BetSelection, string> = {
 }
 
 export const STATUS_LABELS: Record<BetStatus, string> = {
+  AWAITING_PAYMENT: 'Esperando pago',
+  PAYMENT_FAILED: 'Pago rechazado',
   PENDING: 'Pendiente',
   WON: 'Ganada',
   LOST: 'Perdida',
@@ -18,6 +20,8 @@ export const STATUS_LABELS: Record<BetStatus, string> = {
 }
 
 export const STATUS_COLORS: Record<BetStatus, string> = {
+  AWAITING_PAYMENT: 'info',
+  PAYMENT_FAILED: 'danger',
   PENDING: 'warning',
   WON: 'success',
   LOST: 'danger',

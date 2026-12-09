@@ -17,6 +17,8 @@ export interface IBetService {
   getMyBets(status?: BetStatus): Promise<Bet[]>;
   updateBet(id: number, payload: UpdateBetPayload): Promise<Bet>;
   cancelBet(id: number): Promise<Bet>;
+  // Nuevo checkout para una apuesta que aún no está pagada.
+  retryPayment(id: number): Promise<Bet>;
 
   // Administrador deportivo
   getAllOdds(): Promise<MatchOdds[]>;
