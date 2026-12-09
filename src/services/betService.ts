@@ -53,6 +53,10 @@ export class BetService implements IBetService {
     return new Bet(await sportsRequest<Bet>(`/bets/${id}/cancel`, { method: "PATCH" }));
   }
 
+  async retryPayment(id: number): Promise<Bet> {
+    return new Bet(await sportsRequest<Bet>(`/bets/${id}/payment`, { method: "POST" }));
+  }
+
   async getAllOdds(): Promise<MatchOdds[]> {
     return toOddsList(await sportsRequest<MatchOdds[]>("/match-odds"));
   }

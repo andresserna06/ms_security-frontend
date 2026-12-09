@@ -17,6 +17,7 @@ import ConfirmModal from '../../components/common/ConfirmModal'
 import Alert from '../../components/common/Alert'
 import PlaceBetModal from './PlaceBetModal'
 import EditBetModal from './EditBetModal'
+import { openEpaycoCheckoutUrl } from '../ticket-sales/epaycoCheckout'
 import {
   errorMessage,
   isForbidden,
@@ -33,7 +34,26 @@ export interface BetsPageProps {
   betService?: IBetService
 }
 
-const STATUS_FILTERS: (BetStatus | '')[] = ['', 'PENDING', 'WON', 'LOST', 'VOID', 'CANCELLED']
+const STATUS_FILTERS: (BetStatus | '')[] = [
+  '',
+  'AWAITING_PAYMENT',
+  'PAYMENT_FAILED',
+  'PENDING',
+  'WON',
+  'LOST',
+  'VOID',
+  'CANCELLED',
+]
+
+// Mientras haya pagos sin confirmar se refresca la lista cada 5 s (el webhook
+// de ePayco cambia el estado en el backend).
+const PAYMENT_REFRESH_MS = 5000
+
+interface OpenCheckout {
+  betId: number
+  url: string
+  amount: number
+}
 
 // HU-GC-11 (aficionado): partidos disponibles para apostar y mis apuestas con su liquidación.
 export default function BetsPage({ betService = serviceContainer.betService }: BetsPageProps) {
@@ -55,6 +75,8 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
   const [cancelling, setCancelling] = useState<Bet | null>(null)
   const [saving, setSaving] = useState<boolean>(false)
   const [modalError, setModalError] = useState<string | null>(null)
+  // Último checkout de ePayco: enlace de respaldo si el navegador bloqueó la ventana.
+  const [checkout, setCheckout] = useState<OpenCheckout | null>(null)
 
   const loadAvailable = useCallback(async () => {
     setLoadingAvailable(true)
@@ -68,23 +90,26 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
     }
   }, [betService])
 
-  const loadMyBets = useCallback(async () => {
-    setLoadingBets(true)
-    try {
-      setMyBets(await betService.getMyBets(statusFilter || undefined))
-      setNoFanProfile(false)
-    } catch (e) {
-      if (isForbidden(e)) {
-        setNoFanProfile(true)
-        setMyBets([])
-      } else {
-        setMyBets(null)
-        setError(errorMessage(e, 'No se pudieron cargar tus apuestas'))
+  const loadMyBets = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoadingBets(true)
+      try {
+        setMyBets(await betService.getMyBets(statusFilter || undefined))
+        setNoFanProfile(false)
+      } catch (e) {
+        if (isForbidden(e)) {
+          setNoFanProfile(true)
+          setMyBets([])
+        } else {
+          setMyBets(null)
+          setError(errorMessage(e, 'No se pudieron cargar tus apuestas'))
+        }
+      } finally {
+        setLoadingBets(false)
       }
-    } finally {
-      setLoadingBets(false)
-    }
-  }, [betService, statusFilter])
+    },
+    [betService, statusFilter],
+  )
 
   useEffect(() => {
     loadAvailable()
@@ -98,6 +123,36 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
     loadMyBets()
   }, [loadMyBets])
 
+  const waitingPayment = (myBets ?? []).some(
+    (b) => b.status === 'AWAITING_PAYMENT' || b.pendingAmount !== null,
+  )
+  useEffect(() => {
+    if (!waitingPayment) return
+    const timer = window.setInterval(() => loadMyBets(true), PAYMENT_REFRESH_MS)
+    return () => window.clearInterval(timer)
+  }, [waitingPayment, loadMyBets])
+
+  // Abre el checkout que devolvió el backend. Con la pasarela de pruebas (FAKE)
+  // no hay ventana: el pago se confirma con POST /payments/fake/confirm.
+  const openCheckout = (bet: Bet): string => {
+    const data = bet.checkout
+    if (!data) return ''
+    if (data.status === 'FAILED' || !data.checkoutUrl) {
+      setError('No se pudo iniciar el pago con la pasarela. Usa "Pagar" para intentarlo de nuevo.')
+      return ''
+    }
+    if (data.gateway === 'FAKE') {
+      return ` Pasarela de pruebas: confirma el pago con la referencia ${data.reference}.`
+    }
+    setCheckout({ betId: bet.id, url: data.checkoutUrl, amount: data.amount })
+    try {
+      openEpaycoCheckoutUrl(data.checkoutUrl, data.reference)
+      return ` Completa el pago de ${formatMoney(data.amount)} en la ventana de ePayco.`
+    } catch (e) {
+      return ` ${errorMessage(e, 'No se pudo abrir ePayco')} Usa el enlace "Abrir pago".`
+    }
+  }
+
   const openBet = (odds: MatchOdds, selection: BetSelection) => {
     setModalError(null)
     setInitialSelection(selection)
@@ -110,7 +165,10 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
     try {
       const bet = await betService.placeBet(payload)
       setBetting(null)
-      setSuccess(`Apuesta #${bet.id} registrada. Te enviamos un correo con el detalle.`)
+      const hint = openCheckout(bet)
+      setSuccess(
+        `Apuesta #${bet.id} creada. Queda en juego cuando se confirme el pago y te enviamos un correo.${hint}`,
+      )
       await loadMyBets()
     } catch (e) {
       setModalError(errorMessage(e, 'No se pudo registrar la apuesta'))
@@ -123,12 +181,30 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
     setSaving(true)
     setModalError(null)
     try {
-      await betService.updateBet(id, payload)
+      const bet = await betService.updateBet(id, payload)
       setEditing(null)
-      setSuccess(`Apuesta #${id} modificada.`)
+      const hint = openCheckout(bet)
+      setSuccess(
+        bet.pendingAmount !== null
+          ? `Apuesta #${id}: el nuevo valor de ${formatMoney(bet.pendingAmount)} se aplica cuando se confirme el pago de la diferencia.${hint}`
+          : `Apuesta #${id} modificada.${hint}`,
+      )
       await loadMyBets()
     } catch (e) {
       setModalError(errorMessage(e, 'No se pudo modificar la apuesta'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleRetryPayment = async (id: number) => {
+    setSaving(true)
+    try {
+      const bet = await betService.retryPayment(id)
+      setSuccess(`Apuesta #${id}: nuevo pago iniciado.${openCheckout(bet)}`)
+      await loadMyBets()
+    } catch (e) {
+      setError(errorMessage(e, 'No se pudo iniciar el pago'))
     } finally {
       setSaving(false)
     }
@@ -138,8 +214,12 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
     if (!cancelling) return
     setSaving(true)
     try {
-      await betService.cancelBet(cancelling.id)
-      setSuccess(`Apuesta #${cancelling.id} cancelada.`)
+      const bet = await betService.cancelBet(cancelling.id)
+      setSuccess(
+        bet.refundedAmount > 0
+          ? `Apuesta #${bet.id} cancelada. Quedó registrada una devolución de ${formatMoney(bet.refundedAmount)}.`
+          : `Apuesta #${bet.id} cancelada.`,
+      )
       await loadMyBets()
     } catch (e) {
       setError(errorMessage(e, 'No se pudo cancelar la apuesta'))
@@ -172,6 +252,8 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
   ]
 
   const isPending = (bet: Bet) => bet.status === 'PENDING'
+  const canChange = (bet: Bet) => bet.status === 'PENDING' || bet.status === 'AWAITING_PAYMENT'
+  const canPay = (bet: Bet) => bet.status === 'AWAITING_PAYMENT' || bet.status === 'PAYMENT_FAILED'
 
   const betColumns: TableColumn<Bet>[] = [
     { header: '#', accessor: 'id' },
@@ -190,7 +272,19 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
     },
     { header: 'Selección', render: (b) => SELECTION_LABELS[b.selection] },
     { header: 'Cuota', render: (b) => formatOdds(b.odds) },
-    { header: 'Valor', render: (b) => formatMoney(b.amount) },
+    {
+      header: 'Valor',
+      render: (b) => (
+        <>
+          <div>{formatMoney(b.amount)}</div>
+          {b.pendingAmount !== null ? (
+            <small className="text-info">
+              → {formatMoney(b.pendingAmount)} al pagar la diferencia
+            </small>
+          ) : null}
+        </>
+      ),
+    },
     { header: 'Método', render: (b) => b.fanPaymentMethod.alias },
     {
       header: 'Estado',
@@ -203,30 +297,46 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
           <strong>{formatMoney(b.payoutAmount)}</strong>
         ) : isPending(b) ? (
           <small className="text-body-secondary">Posible: {formatMoney(b.potentialPayout)}</small>
-        ) : (
+        ) : b.refundedAmount > 0 ? null : (
           '—'
         ),
     },
     {
+      header: 'Devuelto',
+      render: (b) => (b.refundedAmount > 0 ? formatMoney(b.refundedAmount) : '—'),
+    },
+    {
       header: '',
       render: (b) =>
-        isPending(b) ? (
+        canChange(b) || canPay(b) ? (
           <div className="d-flex gap-1">
-            <GenericButton
-              label="Modificar"
-              className="btn-sm btn-sports-edit"
-              variant="light"
-              onClick={() => {
-                setModalError(null)
-                setEditing(b)
-              }}
-            />
-            <GenericButton
-              label="Cancelar"
-              className="btn-sm"
-              variant="outline-danger"
-              onClick={() => setCancelling(b)}
-            />
+            {canPay(b) ? (
+              <GenericButton
+                label="Pagar"
+                className="btn-sm btn-sports-primary"
+                disabled={saving}
+                onClick={() => handleRetryPayment(b.id)}
+              />
+            ) : null}
+            {canChange(b) ? (
+              <>
+                <GenericButton
+                  label="Modificar"
+                  className="btn-sm btn-sports-edit"
+                  variant="light"
+                  onClick={() => {
+                    setModalError(null)
+                    setEditing(b)
+                  }}
+                />
+                <GenericButton
+                  label="Cancelar"
+                  className="btn-sm"
+                  variant="outline-danger"
+                  onClick={() => setCancelling(b)}
+                />
+              </>
+            ) : null}
           </div>
         ) : null,
     },
@@ -236,6 +346,22 @@ export default function BetsPage({ betService = serviceContainer.betService }: B
     <>
       {error ? <Alert type="danger" message={error} onClose={() => setError(null)} /> : null}
       {success ? <Alert type="success" message={success} onClose={() => setSuccess(null)} /> : null}
+      {checkout && waitingPayment ? (
+        <div className="alert alert-info d-flex justify-content-between align-items-center">
+          <span>
+            Pago pendiente de la apuesta #{checkout.betId} por {formatMoney(checkout.amount)}. Si no
+            se abrió la ventana de ePayco, ábrela aquí.
+          </span>
+          <a
+            className="btn btn-sm btn-sports-primary"
+            href={checkout.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Abrir pago
+          </a>
+        </div>
+      ) : null}
       {noFanProfile ? (
         <div className="alert alert-info">
           Para apostar necesitas un perfil de aficionado registrado. Pide al administrador que te

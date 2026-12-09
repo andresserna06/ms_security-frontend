@@ -16,7 +16,8 @@ interface EditBetModalProps {
 }
 
 // Antes del inicio del partido solo se cambian el valor y el método de pago;
-// la selección y la cuota quedan fijas (C11, C14).
+// la selección y la cuota quedan fijas (C11, C14). En una apuesta pagada, subir
+// el valor cobra la diferencia con ePayco y bajarlo registra la devolución.
 export default function EditBetModal({
   bet,
   paymentMethods,
@@ -87,6 +88,13 @@ export default function EditBetModal({
         </p>
         {error ? <Alert type="danger" message={error} /> : null}
         {formError ? <Alert type="danger" message={formError} /> : null}
+        {bet.paidAt ? (
+          <div className="alert alert-info small">
+            Ya pagaste {formatMoney(bet.amount)}. Si subes el valor pagas solo la diferencia en
+            ePayco con el método elegido; si lo bajas, la diferencia queda registrada como
+            devolución. El método de pago solo cambia al subir el valor.
+          </div>
+        ) : null}
 
         <FormInput
           label="Valor a apostar"
